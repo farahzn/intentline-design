@@ -15,8 +15,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     engine = getenv("STUDIO_BROWSER", "chromium")
     if engine not in ("chromium", "firefox", "webkit"):
         raise ValueError("Unsupported STUDIO_BROWSER")
-    executable = which("chromium") if engine == "chromium" else None
-    browser = getattr(pw, engine).launch(executable_path=executable, timeout=15000)
+    executable = which("chromium") if engine == "chromium" and not getenv("GITHUB_ACTIONS") else None
+    browser = getattr(pw, engine).launch(executable_path=executable, timeout=60000)
     cli_report, diagnostic = reports()
     for width in (1280, 375, 320):
         page = browser.new_page(
