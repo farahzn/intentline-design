@@ -2,7 +2,7 @@
 
 Intentline helps design system maintainers and developers find drift, inspect evidence and decide whether a token replacement preserves intent. For example, text and border tokens can share a color in light mode but diverge in dark mode.
 
-Milestones 1 and 2 have passing engine tests. Later milestones are planned.
+Milestones 1 through 3 have passing engine tests. Later milestones are planned.
 
 | Milestone | Outcome | Acceptance check |
 | --- | --- | --- |

@@ -1,3 +1,3 @@
 export * from "./parsers.js";
 export type * from "./contracts.js";
-export { analyzeCss } from "./visible.js";
+export { analyzeCss } from "./analysis.js";

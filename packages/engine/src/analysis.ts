@@ -1,5 +1,5 @@
 import { CssSyntaxError } from "postcss";
-import type { CssAnalysis, Evidence, Expectation, Report, Token } from "./contracts.js";
+import type { CssAnalysis, Evidence, Expectation, Report, SemanticEvidence, Token } from "./contracts.js";
 import { parseCss } from "./parsers.js";
 
 function normalize(kind: Token["kind"], raw: string) {
@@ -17,15 +17,42 @@ function normalize(kind: Token["kind"], raw: string) {
   return { value: number, unit: number === 0 ? "" : length[2] };
 }
 
-function compare(report: Report, evidence: Evidence, kind: Token["kind"]) {
-  const actual = normalize(kind, evidence.observed);
-  const target = normalize(kind, evidence.expected);
+function compare(report: Report, evidence: Evidence, input: CssAnalysis, expected: Token) {
+  const reference = /^var\(\s*(--[a-zA-Z0-9_-]+)\s*\)$/i.exec(evidence.observed.trim())?.[1];
+  let semantic: SemanticEvidence | undefined;
+  if (reference) {
+    const observed = Object.hasOwn(input.tokens, reference) ? input.tokens[reference] : undefined;
+    const context = { evidence, observedToken: reference };
+    if (!observed) {
+      report.diagnostics.push({ reason: "unknown-reference", ...context });
+      return;
+    }
+    if (observed.kind !== expected.kind) {
+      report.diagnostics.push({ reason: "incompatible-kind", ...context });
+      return;
+    }
+    const observedRole = observed.role?.trim();
+    const expectedRole = expected.role?.trim();
+    if (!observedRole || !expectedRole) {
+      report.diagnostics.push({ reason: "missing-role", ...context });
+      return;
+    }
+    semantic = {
+      ...evidence, observedToken: reference, observedValue: observed.value,
+      observedRole, expectedRole,
+    };
+  }
+
+  const actual = normalize(expected.kind, semantic?.observedValue ?? evidence.observed);
+  const target = normalize(expected.kind, evidence.expected);
   if (!actual || !target) {
     report.diagnostics.push({ reason: "unsupported-value", evidence });
   } else if (actual.unit && target.unit && actual.unit !== target.unit) {
     report.diagnostics.push({ reason: "incomparable-units", evidence });
   } else if (actual.value !== target.value) {
-    report.findings.push({ ruleId: "visible-drift", ...evidence });
+    report.findings.push({ ruleId: "visible-drift", ...(semantic ?? evidence) });
+  } else if (semantic && semantic.observedRole !== semantic.expectedRole) {
+    report.findings.push({ ruleId: "invisible-drift", ...semantic, equalValues: true });
   } else {
     report.matched++;
   }
@@ -79,7 +106,7 @@ export function analyzeCss(input: CssAnalysis): Report {
         location: { fileName, line: start.line, column: start.column },
         observed: declaration.value,
         expected: target.value,
-      }, target.kind);
+      }, input, target);
     });
     if (!found) report.diagnostics.push({ reason: "no-declaration", expectation });
   }

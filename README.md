@@ -2,7 +2,7 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 02 — Visible Drift
+## Pass 03 — Visible and Invisible Drift
 
 The private Node.js engine parses CSS, TypeScript and TSX strings. The Studio workspace reserves React for later development. The engine checks explicit CSS expectations against tokens. File discovery, dashboard and remediation remain out of scope.
 
@@ -43,3 +43,23 @@ console.log(report);
 ```
 
 Expect one color finding and one matching gap. Check diagnostics before treating an empty findings array as a clean result.
+
+## Check semantic roles
+
+Use CSS custom property names as token IDs. Each expectation selects the token whose role and value apply to that selector and property.
+
+```js
+import { analyzeCss } from "@intentline/engine";
+
+console.log(analyzeCss({
+  fileName: "header.css",
+  source: ".title { color: var(--edge) }",
+  tokens: {
+    "--ink": { kind: "color", role: "text", value: "#abc" },
+    "--edge": { kind: "color", role: "border", value: "#aabbcc" },
+  },
+  expectations: [{ selector: ".title", property: "color", token: "--ink" }],
+}));
+```
+
+This reports one invisible-drift finding. The colors agree, but the title uses a border token where the policy expects text.

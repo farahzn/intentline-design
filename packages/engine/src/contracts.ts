@@ -1,4 +1,5 @@
 export interface Token {
+  role?: string;
   kind: "color" | "length";
   value: string;
 }
@@ -28,11 +29,26 @@ export interface Evidence extends Expectation {
   expected: string;
 }
 
-export interface Finding extends Evidence {
+export interface VisibleFinding extends Evidence {
   ruleId: "visible-drift";
 }
 
+export interface SemanticEvidence extends Evidence {
+  observedToken: string;
+  observedValue: string;
+  observedRole: string;
+  expectedRole: string;
+}
+
+export interface InvisibleFinding extends SemanticEvidence {
+  ruleId: "invisible-drift";
+  equalValues: true;
+}
+
+export type Finding = VisibleFinding | InvisibleFinding;
+
 export type Diagnostic =
+  | { reason: "unknown-reference" | "missing-role" | "incompatible-kind"; evidence: Evidence; observedToken: string }
   | { reason: "invalid-css"; location: Location; message: string }
   | { reason: "missing-token" | "no-declaration" | "conflicting-expectations"; expectation: Expectation }
   | { reason: "unsupported-value" | "incomparable-units"; evidence: Evidence };

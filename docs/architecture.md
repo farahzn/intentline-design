@@ -34,3 +34,17 @@ The report counts matching declarations and returns findings in expectation orde
 - Decimal px, rem and em lengths in the same unit, plus zero across units.
 
 Diagnostics identify malformed stylesheets, missing expectations in source, unknown tokens, conflicting targets, unsupported values (including variables) and incompatible units. Identical expectations are deduplicated. This is static declaration analysis. It cannot prove a rendered difference, infer semantic intent or evaluate TS and TSX styles.
+
+## Pass 03 — Invisible Drift
+
+For a standalone var(--name), the engine looks up the exact custom property name in the supplied token dictionary. The existing selector and property expectation supplies the reference token for that context. Role strings are caller-defined, trimmed and case-sensitive. Different IDs may share a role.
+
+| Comparable token values | Roles | Result |
+| --- | --- | --- |
+| Equal | Same | Match |
+| Equal | Different | Invisible Drift |
+| Different | Either | Visible Drift only |
+
+Reference comparisons require both roles and compatible kinds. Missing roles, unknown references and incompatible kinds produce diagnostics. Literal CSS retains value-only checks. Invisible findings retain the original expression, both token IDs, declared values, roles, equality result and declaration location.
+
+The dictionary supplies resolved values for one context. The scanner does not evaluate stylesheet custom property definitions, alias chains, fallbacks, composite expressions or runtime overrides. Equality uses Pass 02 normalization and cannot prove browser rendering across themes.

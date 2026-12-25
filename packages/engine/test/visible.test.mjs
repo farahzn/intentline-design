@@ -37,7 +37,7 @@ test("distinguishes zero from nonzero and leaves mixed units unresolved", () => 
 });
 
 test("does not guess dynamic values or match unrelated selectors", () => {
-  const result = scan(".button:hover{color:#000} .button{color:var(--ink)}", [color, gap]);
+  const result = scan(".button:hover{color:#000} .button{color:var(--ink, #fff)}", [color, gap]);
   assert.deepEqual(result.diagnostics.map(d => d.reason), ["unsupported-value", "no-declaration"]);
   assert.equal(result.findings.length, 0);
   assert.equal(result.matched, 0);
