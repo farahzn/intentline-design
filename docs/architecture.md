@@ -1,0 +1,25 @@
+# Architecture and decisions
+
+## Current boundary
+
+Callers supply a filename and source text. The engine does no file discovery and never executes the input. Its two synchronous entry points expose native trees for internal use.
+
+| Entry point | Result | Failure behavior |
+| --- | --- | --- |
+| `parseCss(fileName, source)` | PostCSS Root with source locations | Invalid CSS can throw CssSyntaxError |
+| `parseTypeScript(fileName, source, language)` | TypeScript SourceFile using explicit ts or tsx grammar | Parser recovery can return a partial tree |
+
+## Decisions for pass 01
+
+1. **Keep the engine independent of React.** npm workspaces share a lockfile and local package resolution. All packages are private. Studio has only a manifest. Give it browser-specific compiler settings when UI work starts.
+2. **Use native parsers.** PostCSS preserves declaration locations. The TypeScript compiler distinguishes JSX from type assertions and is a runtime dependency. Native trees couple internal analysis to parser versions, so future reports should contain plain data.
+3. **Compile before testing.** Strict NodeNext compilation produces the same ESM entry point the tests import. Node's test runner avoids a separate transform pipeline. The JavaScript tests exercise runtime behavior and are outside the TypeScript check.
+4. **Keep processing local.** No database, authentication, hosted backend or paid AI API is required. Future automation should consume the same deterministic report as Studio.
+
+## Planned data flow
+
+A local caller will provide files, token definitions, theme mappings and semantic policy. Analysis will extract references and source spans, resolve aliases per theme, then evaluate rules. Findings should carry the rule ID, location, observed value, expected role and supporting evidence. Studio and CI should consume serialized findings without importing parser trees. Keep proposed edits separate from source writes.
+
+## Technical limits
+
+Parsing cannot determine computed styles, runtime branches, dynamic CSS-in-JS or the active theme. A SourceFile alone provides no project-wide type or import resolution. Before enabling rules, surface parse diagnostics and distinguish unresolved inputs from clean results. Missing theme values, cyclic aliases and ambiguous roles must remain explicit unknowns. Equal colors alone cannot establish semantic intent or prove a replacement safe.

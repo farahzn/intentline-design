@@ -1,0 +1,16 @@
+{
+  "name": "intentline",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22.14", "npm": ">=10" },
+  "scripts": {
+    "build": "npm run build -w @intentline/engine",
+    "typecheck": "tsc --noEmit",
+    "test": "npm test -w @intentline/engine",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "~5.9.3"
+  }
+}
