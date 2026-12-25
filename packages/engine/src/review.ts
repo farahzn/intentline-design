@@ -1,6 +1,12 @@
+import { calculate } from "./calculation.js";
 import { normalize } from "./values.js";
 import type { Location, Token } from "./contracts.js";
 
+export interface Dependency {
+  source: string;
+  expression: string;
+  settings: Record<string, string>;
+}
 export interface Observation {
   location: Location;
   selector: string;
@@ -10,6 +16,7 @@ export interface Observation {
   value: string;
   candidates: string[];
   context?: string[] | undefined;
+  dependency?: Dependency | undefined;
   expectedRole?: string | undefined;
 }
 interface Metadata {
@@ -70,6 +77,7 @@ function signature(o: Observation) {
     normalized,
     [...new Set(o.candidates)].sort(),
     o.expectedRole,
+    o.dependency,
     o.context ?? [],
     isolated ? o.selector : null,
     inline ? o.location.fileName : null,
@@ -126,11 +134,53 @@ function compare(o: Observation, id: string, token: Metadata | undefined) {
     value: token?.value,
     role: token?.role,
     eligible:
+      !o.dependency &&
       exact &&
       (status === "Role supported" || status === "Ambiguous") &&
       o.location.fileName.endsWith(".css") &&
       o.reason === "literal-token-match",
   };
+}
+
+// Only evaluate a documented single-token relationship. Never fit a formula to a literal.
+function evaluateDependency(
+  o: Observation,
+  tokens: Map<string, Metadata | undefined>,
+) {
+  const d = o.dependency;
+  if (!d) return;
+  const refs = [...d.expression.matchAll(/var\(\s*(--[\w-]+)\s*\)/gi)];
+  const id = refs[0]?.[1];
+  const token = id && tokens.get(id);
+  const observed = normalize("length", o.value);
+  const valid =
+    category(o.property) === "length" &&
+    refs.length === 1 &&
+    token &&
+    !token.reason &&
+    (!token.kind || token.kind === "length") &&
+    token.value &&
+    observed;
+  function check(name: string, value?: string) {
+    const expected =
+      valid && value ? calculate(d!.expression, () => value) : undefined;
+    const parsed = expected && normalize("length", expected);
+    const status =
+      !parsed ||
+      !observed ||
+      (parsed.unit && observed.unit && parsed.unit !== observed.unit)
+        ? "unresolved"
+        : parsed.value === observed.value
+          ? "matches"
+          : "differs";
+    return { name, expected, status };
+  }
+  return [
+    check("Scanned default", token ? token.value : undefined),
+    ...Object.entries(d.settings).map(([name, value]) =>
+      check("Setting " + name, value),
+    ),
+  ];
 }
 
 export function reviewPatterns(report: ReviewInput) {
@@ -153,6 +203,15 @@ export function reviewPatterns(report: ReviewInput) {
       indices.map((i) => report.observations[i]!.location.fileName),
     ).size;
     const reasons: string[] = [];
+    const dependency = evaluateDependency(first, tokens);
+    if (dependency?.some((d) => d.status === "differs"))
+      reasons.push(
+        "The literal differs from the documented expression in a tested setting.",
+      );
+    else if (dependency?.some((d) => d.status === "unresolved"))
+      reasons.push(
+        "The documented expression could not be verified in every setting.",
+      );
     if (first.reason === "unknown-reference")
       reasons.push("The reference is absent from the scanned definitions.");
     if (first.reason === "alias-cycle")
@@ -179,7 +238,16 @@ export function reviewPatterns(report: ReviewInput) {
       : indices.length > 1 || candidates.some((c) => c.exact)
         ? "Next"
         : "Later";
-    return { key, indices, first, candidates, priority, reasons, files };
+    return {
+      key,
+      indices,
+      first,
+      candidates,
+      dependency,
+      priority,
+      reasons,
+      files,
+    };
   });
   const order = { First: 0, Next: 1, Later: 2 } as Record<string, number>;
   return patterns.sort(

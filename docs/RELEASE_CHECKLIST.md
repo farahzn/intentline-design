@@ -1,5 +1,12 @@
 # Limited public MVP release checklist
 
+## Pass 12 review reliability
+
+- [x] Reconcile the default Workspace report and test the frozen badge at two settings with an independently documented relationship.
+- [x] Exercise review export, reload and restoration at desktop and narrow widths. Test stale evidence, incompatible units and changed report metadata.
+- [ ] Verify hosted browser results for the proposed release commit. Keep the two Pass 11 histories separate until a deliberate integration decision.
+- [ ] Run the [human validation protocol](USABILITY_VALIDATION.md), assess interrupted mobile sessions and obtain independent sign-off before public release.
+
 ## Pass 11 review gates
 
 - [x] Reconcile occurrence indices and original evidence with Pass 10. Compare grouped and individual counts on the external report.

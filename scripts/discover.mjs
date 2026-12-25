@@ -1,3 +1,4 @@
+import { attachEvidence } from "./evidence.mjs";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
 import { parseArgs } from "node:util";
@@ -6,6 +7,7 @@ import { discover } from "@intentline/engine";
 function run() {
   const { values } = parseArgs({
     options: {
+      evidence: { type: "string" },
       root: { type: "string", default: "." },
       include: { type: "string", multiple: true },
       exclude: { type: "string", multiple: true },
@@ -15,7 +17,7 @@ function run() {
   });
   if (values.help)
     return console.log(
-      "npm run discover -- [--root folder] [--include glob] [--exclude glob] [--json]",
+      "npm run discover -- [--root folder] [--include glob] [--exclude glob] [--evidence file.json] [--json]",
     );
   const root = resolve(values.root);
   const include = values.include ?? ["**/*.css"];
@@ -63,13 +65,15 @@ function run() {
   walk("", 0);
   if (!files.length) throw Error("No matching CSS or TSX files");
   const report = discover(
-    files
-      .sort()
-      .map((fileName) => ({
-        fileName,
-        source: readFileSync(join(root, fileName), "utf8"),
-      })),
+    files.sort().map((fileName) => ({
+      fileName,
+      source: readFileSync(join(root, fileName), "utf8"),
+    })),
   );
+  if (values.evidence !== undefined) {
+    if (!values.json) throw Error("--evidence requires --json");
+    attachEvidence(report, values.evidence);
+  }
   if (values.json) console.log(JSON.stringify(report));
   else {
     console.log("Discovery only", files.length, "files", report.summary);

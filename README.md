@@ -2,7 +2,9 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 11 — Discovery review
+## Pass 12 — Review reliability
+
+Keep drafts across filters and [resume a saved review](docs/REVIEW_WORKFLOW.md) with its original report. Use optional [documented spacing evidence](docs/DISCOVERY_INTELLIGENCE.md) to compare a frozen literal against a supplied relationship. See [usability tests and remaining manual checks](docs/USABILITY_VALIDATION.md).
 
 Open a discovery report in Studio to [compare patterns and occurrences](docs/DISCOVERY_INTELLIGENCE.md). Flag a use, document an exception or [export an advisory proposal for CLI validation](docs/REVIEW_WORKFLOW.md). Export recorded decisions before reloading. Source files, enforcement and baselines remain unchanged.
 

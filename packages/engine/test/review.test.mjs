@@ -114,3 +114,50 @@ test("export retains occurrence decisions and refuses conflicting rules and empt
   choices.set(1, { action: "exception", note: "  " });
   assert.throws(() => exportReview(r, choices), /rationale/);
 });
+
+test("explicit dependencies split a pattern and prevent scalar substitution", () => {
+  const r = discover([
+    {
+      fileName: "badge.css",
+      source: ":root{--base:4px;--other:6px}.a{gap:6px}.b{gap:6px}",
+    },
+  ]);
+  assert.equal(reviewPatterns(r).length, 1);
+  const dependency = {
+    source: "Badge spacing specification",
+    expression: "calc(var(--base) + 2px)",
+    settings: { large: "24px", incompatible: "2em", runtime: "10vw" },
+  };
+  r.observations[0].dependency = dependency;
+  const groups = reviewPatterns(r);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].priority, "First");
+  assert.deepEqual(
+    groups[0].dependency.map((d) => [d.expected, d.status]),
+    [
+      ["6px", "matches"],
+      ["26px", "differs"],
+      [undefined, "unresolved"],
+      [undefined, "unresolved"],
+    ],
+  );
+  assert.throws(
+    () =>
+      exportReview(
+        r,
+        new Map([[0, { action: "propose", token: "--other", note: "Equal" }]]),
+      ),
+    /compatible/,
+  );
+  for (const expression of [
+    "calc(var(--missing) + 2px)",
+    "calc(var(--base) + var(--base))",
+    "var(--base)",
+    "calc(4px + 2px)",
+  ]) {
+    dependency.expression = expression;
+    assert.ok(
+      reviewPatterns(r)[0].dependency.every((d) => d.status === "unresolved"),
+    );
+  }
+});

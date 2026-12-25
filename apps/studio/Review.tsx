@@ -1,31 +1,32 @@
-import { useMemo, useRef, useState } from "react";
-import {
-  reviewPatterns,
-  exportReview,
-  type Decision,
-} from "@intentline/engine/review";
+import { serialize, restore } from "./session";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { reviewPatterns, type Decision } from "@intentline/engine/review";
 import type { Discovery } from "./main";
 
 type Pattern = ReturnType<typeof reviewPatterns>[number];
 
+type Draft = { note: string; token: string };
 function Occurrence({
   report,
   index,
   pattern,
   saved,
+  draft,
+  edit,
   save,
 }: {
   report: Discovery;
   index: number;
   pattern: Pattern;
+  draft: Draft | undefined;
+  edit: (value?: Draft) => void;
   saved: Decision | undefined;
   save: (index: number, d?: Decision) => void;
 }) {
   const row = report.observations[index]!;
-  const [note, setNote] = useState(saved?.note ?? "");
-  const [token, choose] = useState(
-    saved?.action === "propose" ? saved.token : "",
-  );
+  const note = draft?.note ?? saved?.note ?? "";
+  const token =
+    draft?.token ?? (saved?.action === "propose" ? saved.token : "");
   const options = pattern.candidates.filter((c) => c.eligible);
   return (
     <fieldset className="occurrence">
@@ -51,7 +52,7 @@ function Occurrence({
           value={note}
           maxLength={500}
           placeholder="Required for exceptions and proposals"
-          onChange={(e) => setNote(e.target.value)}
+          onChange={(e) => edit({ note: e.target.value, token })}
         />
       </label>
       <div className="actions">
@@ -64,13 +65,17 @@ function Occurrence({
         >
           Record exception
         </button>
+        {draft && <button onClick={() => edit()}>Discard draft</button>}
         {saved && <button onClick={() => save(index)}>Clear decision</button>}
       </div>
       {options.length > 0 ? (
         <>
           <label>
             Proposed token
-            <select value={token} onChange={(e) => choose(e.target.value)}>
+            <select
+              value={token}
+              onChange={(e) => edit({ note, token: e.target.value })}
+            >
               <option value="">Choose explicitly</option>
               {options.map((c) => (
                 <option key={c.id}>{c.id}</option>
@@ -100,6 +105,8 @@ function Source({
   index,
   pattern,
   saved,
+  draft,
+  edit,
   save,
 }: Parameters<typeof Occurrence>[0]) {
   const [open, toggle] = useState(false);
@@ -109,6 +116,7 @@ function Source({
       <summary>
         {row.selector} · {row.location.fileName}:{row.location.line}:
         {row.location.column} · {saved?.action ?? "unreviewed"}
+        {draft && " · Draft"}
       </summary>
       {open && (
         <Occurrence
@@ -116,6 +124,8 @@ function Source({
           index={index}
           pattern={pattern}
           saved={saved}
+          draft={draft}
+          edit={edit}
           save={save}
         />
       )}
@@ -123,12 +133,40 @@ function Source({
   );
 }
 
-export function DiscoveryList({ report }: { report: Discovery }) {
+export function DiscoveryList({
+  report,
+  dirty,
+}: {
+  report: Discovery;
+  dirty: { current: boolean };
+}) {
   const patterns = useMemo(() => reviewPatterns(report), [report]);
   const [query, search] = useState(""),
     [priority, filter] = useState("All"),
     [view, switchView] = useState("Patterns");
   const [decisions, record] = useState(new Map<number, Decision>());
+  const [drafts, setDrafts] = useState(new Map<number, Draft>());
+  const [message, announce] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const change = useRef(0);
+  useEffect(() => {
+    dirty.current = !!(decisions.size || drafts.size);
+    if (!dirty.current) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, decisions, drafts]);
+  function edit(index: number, draft?: Draft) {
+    change.current++;
+    announce("");
+    const next = new Map(drafts);
+    if (draft) next.set(index, draft);
+    else next.delete(index);
+    setDrafts(next);
+  }
   const [error, fail] = useState("");
   const [status, show] = useState("All");
   const decisionFilter = useRef<HTMLSelectElement>(null);
@@ -138,12 +176,43 @@ export function DiscoveryList({ report }: { report: Discovery }) {
     else next.delete(index);
     if (!decision || (status !== "All" && status !== decision.action))
       decisionFilter.current?.focus();
+    edit(index);
     record(next);
     fail("");
   }
-  function download() {
+  async function resume(file: File) {
+    const id = ++change.current;
     try {
-      const json = JSON.stringify(exportReview(report, decisions), null, 2);
+      const next = await restore(report, file);
+      if (id !== change.current) return;
+      if (
+        (decisions.size || drafts.size) &&
+        !window.confirm("Replace decisions and drafts with this saved review?")
+      )
+        return;
+      record(next);
+      setDrafts(new Map());
+      search("");
+      show("All");
+      filter("All");
+      fail("");
+      announce(
+        "Restored " +
+          next.size +
+          (next.size === 1 ? " decision." : " decisions.") +
+          " Verify the rationale before adoption.",
+      );
+    } catch {
+      if (id === change.current)
+        fail(
+          "Review unchanged. Choose a valid Pass 12 review exported for this exact report.",
+        );
+    }
+  }
+  async function download() {
+    try {
+      const json = await serialize(report, decisions);
+      fail("");
       const url = URL.createObjectURL(
         new Blob([json], { type: "application/json" }),
       );
@@ -162,6 +231,7 @@ export function DiscoveryList({ report }: { report: Discovery }) {
       const o = report.observations[i]!;
       return (
         (status === "All" ||
+          (status === "draft" && drafts.has(i)) ||
           (decisions.get(i)?.action ?? "unreviewed") === status) &&
         [
           o.reason,
@@ -170,6 +240,8 @@ export function DiscoveryList({ report }: { report: Discovery }) {
           o.value,
           o.location.fileName,
           o.expectedRole,
+          o.dependency?.source,
+          o.dependency?.expression,
           ...(o.context ?? []),
           ...o.candidates,
         ]
@@ -188,7 +260,20 @@ export function DiscoveryList({ report }: { report: Discovery }) {
     <section className="detail review">
       <div className="between">
         <h2>Discovery observations</h2>
-        <button disabled={!decisions.size} onClick={download}>
+        <input
+          ref={input}
+          hidden
+          type="file"
+          id="resume"
+          accept=".json"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void resume(file);
+          }}
+        />
+        <button onClick={() => input.current?.click()}>Restore review</button>
+        <button disabled={!!drafts.size || !decisions.size} onClick={download}>
           Export review ({decisions.size})
         </button>
       </div>
@@ -196,7 +281,8 @@ export function DiscoveryList({ report }: { report: Discovery }) {
         Advisory only. Review priority reflects evidence, not violation severity
         or fix confidence. Expand a pattern to compare candidates and record one
         decision per occurrence. Export before replacing this report or
-        reloading.
+        reloading. Open the same report and choose Restore review to resume. No
+        automatic storage.
       </p>
       <p>
         {report.observations.length} observations · {patterns.length} patterns ·{" "}
@@ -236,12 +322,21 @@ export function DiscoveryList({ report }: { report: Discovery }) {
         </label>
         <label>
           Decision
-          <select ref={decisionFilter} value={status} onChange={(e) => show(e.target.value)}>
-            {["All", "unreviewed", "review", "exception", "propose"].map(
-              (s) => (
-                <option key={s}>{s}</option>
-              ),
-            )}
+          <select
+            ref={decisionFilter}
+            value={status}
+            onChange={(e) => show(e.target.value)}
+          >
+            {[
+              "All",
+              "draft",
+              "unreviewed",
+              "review",
+              "exception",
+              "propose",
+            ].map((s) => (
+              <option key={s}>{s}</option>
+            ))}
           </select>
         </label>
         <button
@@ -254,6 +349,21 @@ export function DiscoveryList({ report }: { report: Discovery }) {
           Reset filters
         </button>
       </div>
+      {drafts.size > 0 && (
+        <p role="status">
+          {drafts.size} unfinished. Record or discard drafts before exporting.{" "}
+          <button
+            onClick={() => {
+              search("");
+              show("draft");
+              filter("All");
+            }}
+          >
+            Show drafts
+          </button>
+        </p>
+      )}
+      <p role="status">{message}</p>
       {error && <p role="alert">{error}</p>}
       <p role="status">
         {rows.length} {view.toLowerCase()} shown · {decisions.size} decisions in
@@ -265,11 +375,14 @@ export function DiscoveryList({ report }: { report: Discovery }) {
           <details className="pattern" key={view + p.key + indices[0]}>
             <summary>
               {view === "Occurrences" && (
-                <span>{row.selector} · {row.location.fileName}:{row.location.line}:{row.location.column} · </span>
+                <span>
+                  {row.selector} · {row.location.fileName}:{row.location.line}:
+                  {row.location.column} ·{" "}
+                </span>
               )}
               <strong>{p.priority}</strong> · {row.property}{" "}
-              <code>{row.value}</code> · {row.reason.replaceAll("-", " ")} · {indices.length} shown
-              of {p.indices.length}
+              <code>{row.value}</code> · {row.reason.replaceAll("-", " ")} ·{" "}
+              {indices.length} shown of {p.indices.length}
             </summary>
             <p>
               {row.level === "potential"
@@ -277,6 +390,24 @@ export function DiscoveryList({ report }: { report: Discovery }) {
                 : "Information"}{" "}
               · {p.reasons.join(" ")}
             </p>
+            {row.dependency && (
+              <div className="candidate">
+                <strong>Documented dependency</strong> · {row.dependency.source}
+                <p>
+                  <code>{row.dependency.expression}</code> compared with the
+                  literal {row.value}
+                </p>
+                {p.dependency?.map((d) => (
+                  <p key={d.name}>
+                    {d.name} · {d.expected ?? "Unknown"} · {d.status}
+                  </p>
+                ))}
+                <p>
+                  Verify the source. A scalar proposal cannot preserve this
+                  expression.
+                </p>
+              </div>
+            )}
             {p.candidates.length ? (
               <>
                 <p>
@@ -312,6 +443,11 @@ export function DiscoveryList({ report }: { report: Discovery }) {
                 index={i}
                 pattern={p}
                 saved={decisions.get(i)}
+                draft={drafts.get(i)}
+                edit={(d) => {
+                  if (!d) decisionFilter.current?.focus();
+                  edit(i, d);
+                }}
                 save={save}
               />
             ))}

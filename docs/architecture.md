@@ -88,3 +88,9 @@ Studio validates discovery separately and searches its observations. Only enforc
 The CSS collector retains enclosing rules and at-rules as optional context. The browser-safe engine subpath @intentline/engine/review exposes pure reviewPatterns and exportReview functions. Studio validates incoming JSON, derives groups once per report, filters by occurrence and stores decisions in memory keyed by original index. A successful replacement resets state. Invalid input preserves it. A local download serializes decisions and proposed rules. No write path links this UI to project files or baseline acceptance.
 
 [Grouping and candidate rules](DISCOVERY_INTELLIGENCE.md) intentionally preserve uncertainty. [Manual adoption](REVIEW_WORKFLOW.md) uses the existing CLI contract. Enforcement reports retain their separate preview and confidence path.
+
+## Pass 12 · Session and evidence boundaries
+
+Drafts and recorded decisions are scoped to one loaded report. Export serializes only recorded work. Restore validates decisions, recomputes proposals and checks the version 2 envelope against a canonical digest of the parsed Studio report. Arrays retain input order. No browser storage, remote service, reviewer authentication or automatic adoption is involved.
+
+The optional discovery evidence file uses the same duplicate-key guard as enforcement. It attaches a citation and settings to one matching observation. The browser-safe review module evaluates the supplied expression using the existing bounded calculator. Unsupported comparisons remain visible. Neither the baseline nor CI drift logic consumes this annotation.

@@ -197,3 +197,47 @@ test("discovery is independent of policies, accepts glob filters and skips gener
   );
   assert.equal(run("--include", "**/*.scss").status, 2);
 });
+
+test("discovery binds evidence only to one exact occurrence", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "evidence-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  writeFileSync(join(cwd, "a.css"), ".a{gap:6px;gap:6px}");
+  const entry = {
+    fileName: "a.css",
+    selector: ".a",
+    property: "gap",
+    line: 1,
+    column: 4,
+    value: "6px",
+    source: "Test spec",
+    expression: "calc(var(--base) + 2px)",
+    settings: { large: "24px" },
+  };
+  function scan(entries, code) {
+    writeFileSync(join(cwd, "notes.json"), JSON.stringify(entries));
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("./discover.mjs", import.meta.url)),
+        "--json",
+        "--evidence",
+        "notes.json",
+      ],
+      { cwd, encoding: "utf8" },
+    );
+    assert.equal(result.status, code, result.stderr);
+    return result.stdout;
+  }
+  const { observations } = JSON.parse(scan([entry], 0));
+  assert.equal(observations[0].dependency.source, entry.source);
+  assert.equal(observations[1].dependency, undefined);
+  for (const entries of [
+    [entry, entry],
+    [{ ...entry, column: 1 }],
+    [{ ...entry, value: "7px" }],
+    [{ ...entry, context: ["@media print"] }],
+    [{ ...entry, settings: { large: 24 } }],
+  ]) {
+    assert.equal(scan(entries, 2), "");
+  }
+});

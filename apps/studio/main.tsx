@@ -1,7 +1,7 @@
 import { DiscoveryList } from "./Review";
 import { assessResolution } from "@intentline/engine/confidence";
 import { type Themes } from "@intentline/engine/preview";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -490,12 +490,34 @@ const discoverySchema = z.object({
       candidates: z.array(str).max(12),
       context: z.array(str).optional(),
       expectedRole: str.optional(),
+      dependency: z
+        .strictObject({
+          source: str,
+          expression: str,
+          settings: z
+            .record(str, str)
+            .refine((s) => Object.keys(s).length <= 20),
+        })
+        .optional(),
       location: base.shape.location,
     }),
   ),
 });
 export type Discovery = z.infer<typeof discoverySchema>;
 function App() {
+  const dirty = useRef(false);
+  const request = useRef(0);
+  function replace() {
+    if (
+      dirty.current &&
+      !window.confirm(
+        "Discard current review decisions and drafts? Export recorded decisions first to keep them.",
+      )
+    )
+      return false;
+    dirty.current = false;
+    return true;
+  }
   const [revision, reset] = useState(0);
   const [data, set] = useState<{
       name: string;
@@ -528,12 +550,14 @@ function App() {
               const file = e.target.files?.[0];
               e.target.value = "";
               if (!file) return;
+              const id = ++request.current;
               try {
                 if (file.size > maxBytes)
                   return fail(
                     "Report exceeds 1 MiB. Split it by CSS file before importing.",
                   );
                 const json = JSON.parse(await file.text());
+                if (id !== request.current) return;
                 const report =
                   json?.mode === "discovery"
                     ? discoverySchema.parse(json)
@@ -550,10 +574,12 @@ function App() {
                   return fail(
                     "Limit reports to 1,000 findings or observations and diagnostics combined and 20 themes. Split this report before importing.",
                   );
+                if (!replace()) return;
                 set({ name: file.name, report });
                 reset((n) => n + 1);
                 fail("");
               } catch {
+                if (id !== request.current) return;
                 fail(
                   "Could not read this file. Select an Intentline JSON report.",
                 );
@@ -582,6 +608,8 @@ function App() {
           {data.report !== sample && (
             <button
               onClick={() => {
+                if (!replace()) return;
+                request.current++;
                 set({ name: "Sample report", report: sample });
                 document.querySelector<HTMLButtonElement>(".import")?.focus();
                 reset((n) => n + 1);
@@ -594,7 +622,7 @@ function App() {
         </div>
         {error && <p role="alert">{error} The previous report remains open.</p>}
         {data.report.mode === "discovery" ? (
-          <DiscoveryList key={revision} report={data.report} />
+          <DiscoveryList dirty={dirty} key={revision} report={data.report} />
         ) : (
           <Explorer key={revision} report={data.report} />
         )}

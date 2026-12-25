@@ -3,9 +3,13 @@
 1. Build Intentline and run `node scripts/discover.mjs --root /path/to/project --json > discovery.json`. Open the JSON in Studio locally.
 2. Expand a pattern, compare candidates, then expand a source location. Check the original selector, duplicates, conditional rules and theme behavior against the design specification. Keyboard users can Tab to each disclosure and press Enter.
 3. Flag uncertain uses for review. Record a rationale for an intentional exception or explicitly choose a compatible whole-value CSS candidate and explain a proposed expectation. An exception is a note only. Neither choice suppresses findings. Clear or replace a decision as needed.
-4. Export before replacing the report or reloading. Unrecorded edits can disappear when a row closes. Decisions live in memory. Export includes recorded decisions across filters. Keep the download private because selectors, paths, values and notes may be sensitive.
+4. Use **Show drafts** to find unfinished edits across filters and views. Record or discard each draft to enable export. Drafts survive closing a row. They remain in memory only. Clearing a decision also clears its draft.
+5. Export before replacing a report or closing Studio. Keep the report and download together and private. Recorded decisions across all filters are included. Studio warns before replacing work, even after a download. Browser exit warnings are best effort and can be skipped on mobile.
+6. Reopen the same discovery report, then choose **Restore review** and select the exported JSON. Confirm replacement if needed. Restoration resets filters. Verify the count and decision details. A rejected file preserves the current review.
 
-The version 1 advisory-review JSON stores records by original observation index, with evidence and decision. Proposals contain fileName and expectation. Identical targets are deduplicated and conflicting token choices block export. The export is a review document, with no automatic import or approval.
+Version 2 advisory downloads contain records by original observation index, evidence, decisions, proposed rules and a SHA-256 identifier of the validated report. Use localhost or HTTPS for the browser digest. The identifier checks report compatibility. It does not authenticate the reviewer or source. Studio rebuilds proposals and compares the entire envelope, ignoring object key order. Changes to validated report fields or array order can invalidate a review. Unrecognized report metadata stripped on import does not participate. Use only trusted files, up to 8 MiB per review. Pass 11 downloads remain manually reviewable but lack the identifier needed for safe automatic association.
+
+Identical proposal targets are deduplicated and conflicting choices block export. Restoration grants no approval.
 
 ## Validate a draft
 

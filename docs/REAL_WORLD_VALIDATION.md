@@ -1,5 +1,13 @@
 # External CSS validation
 
+## Pass 12 · Recovery and derived spacing
+
+Reran the default scan on the unchanged revision below. Byte comparison against the archived Pass 11 report succeeded. All 471 occurrences still map once to 305 groups. No default discovery coverage increase.
+
+In a temporary copy of the four CSS files, freeze the stage badge gap at 6px. The upstream assertions in tests/design-system.spec.ts lines 37–48 establish the 6px and 26px outcomes. The original declaration supplies the control-gap-plus-2px expression. Use the [evidence workflow](DISCOVERY_INTELLIGENCE.md) with the copied observation's coordinates and a 24px control override. The documented expression yielded 6px by default and 26px under the override. Studio put the occurrence in First and withheld both scalar candidates from proposals. This is one controlled, explicitly annotated case. Discovery alone still cannot infer that relationship.
+
+In Chromium at 1280 and 320 CSS pixels, search by citation, expand the flagged source with Enter, verify the difference, flag with Space, export, reload, reimport and restore. Both runs recovered one decision at the expected occurrence. Axe returned zero violations on the two expanded views. No human timing, accessibility certification or independent semantic review is implied.
+
 ## Pass 11 · Review trial
 
 Used the same isolated Workspace revision (cc3d68c5f78206f63960cc164463859fffce7c6d), without policy or metadata enrichment. Run the [discovery command](REVIEW_WORKFLOW.md) on that checkout. Compare reviewPatterns(report) from @intentline/engine/review with the archived local Pass 10 JSON. No external files changed.

@@ -1,5 +1,13 @@
 # Intentline MVP readiness audit
 
+## Pass 12 decision — NO-GO for a limited public MVP
+
+Continue internal evaluation on trusted inputs. The following evidence supersedes earlier limitations on draft retention and review restoration.
+
+- **Purpose.** An explicitly documented spacing relationship explains why a visually correct value can drift under a different setting. The default scanner still needs independent evidence for that relationship.
+- **Functionality.** The unchanged external scan retained all 471 observations. Recovery worked after a reload at two widths. The report identifier guards against accidental mismatches. It cannot verify the author's identity or intent.
+- **Perfection.** Filters preserve drafts and pending work prompts before replacement. Browser termination can still lose unexported work. Independent review, timed human tasks, screen readers and physical devices remain open. See [validation protocol](USABILITY_VALIDATION.md).
+
 ## Pass 11 decision — NO-GO for a limited public MVP
 
 Continue trusted local trials. [External validation](REAL_WORLD_VALIDATION.md) measures structural grouping and three controlled probes. Earlier decisions remain historical.

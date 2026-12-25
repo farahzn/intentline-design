@@ -150,6 +150,14 @@ def discovery(page):
     page.get_by_role("button", name="Flag for review").press("Space")
     expect(source).to_contain_text("review")
     page.get_by_label("Rationale").fill("Test fixture requires an explicit color")
+    expect(page.get_by_role("button", name="Export review (1)")).to_be_disabled()
+    search.fill("gap")
+    page.get_by_role("button", name="Show drafts").click()
+    summary.press("Enter")
+    source.press("Enter")
+    expect(page.get_by_label("Rationale")).to_have_value("Test fixture requires an explicit color")
+    page.get_by_role("combobox", name="Decision", exact=True).select_option("All")
+    search.fill("--ink")
     page.get_by_role("button", name="Record exception").click()
     expect(source).to_contain_text("exception")
     page.get_by_role("combobox", name="Proposed token").select_option(label="--ink")
@@ -193,3 +201,51 @@ def discovery(page):
     page.get_by_role("button", name="Clear decision").press("Space")
     expect(decision).to_be_focused()
     expect(page.locator(".pattern")).to_have_count(0)
+    # Restore a download, then reject changed evidence without losing decisions.
+    def resume(data):
+        page.locator("#resume").set_input_files(
+            {"name": "review.json", "mimeType": "application/json", "buffer": json.dumps(data, sort_keys=True).encode()}
+        )
+    resume(proposal)
+    expect(page.get_by_text("Restored 1 decision.", exact=False)).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.get_by_role("button", name="Restore sample").click()
+    expect(page.get_by_role("button", name="Export review (1)")).to_be_enabled()
+    resume({**proposal, "proposals": []})
+    expect(page.locator(".review [role=alert]")).to_contain_text("Review unchanged")
+    expect(page.get_by_role("button", name="Export review (1)")).to_be_enabled()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Restore sample").click()
+    other = json.loads(payload)
+    other["tokens"][0]["role"] = "changed"
+    page.locator("#load").set_input_files(
+        {"name": "changed.json", "mimeType": "application/json", "buffer": json.dumps(other).encode()}
+    )
+    expect(page.get_by_text("changed.json", exact=False)).to_be_visible()
+    resume(proposal)
+    expect(page.get_by_role("alert")).to_contain_text("Review unchanged")
+    expect(page.get_by_role("button", name="Export review (0)")).to_be_disabled()
+    # Render a CLI-generated dependency without turning it into an enforceable token.
+    with TemporaryDirectory() as work:
+        root = Path(work)
+        (root / "badge.css").write_text(".badge{gap:6px}")
+        (root / "tokens.css").write_text(":root{--control:4px;--fixed:6px}")
+        evidence = [{"fileName": "badge.css", "selector": ".badge", "property": "gap",
+                     "line": 1, "column": 8, "value": "6px", "source": "Badge spec",
+                     "expression": "calc(var(--control) + 2px)", "settings": {"wide": "24px"}}]
+        (root / "evidence.json").write_text(json.dumps(evidence))
+        enriched = subprocess.check_output(["node", cli, "--root", root, "--json",
+                                            "--evidence", root / "evidence.json"])
+    page.locator("#load").set_input_files(
+        {"name": "enriched.json", "mimeType": "application/json", "buffer": enriched}
+    )
+    expect(page.get_by_text("enriched.json", exact=False)).to_be_visible()
+    search.fill("Badge spec")
+    expect(summary).to_contain_text("First")
+    summary.press("Enter")
+    source.press("Enter")
+    expect(page.locator(".review")).to_contain_text("Scanned default · 6px · matches")
+    expect(page.locator(".review")).to_contain_text("Setting wide · 26px · differs")
+    expect(page.get_by_role("button", name="Propose expectation")).to_have_count(0)
+    expect(page.get_by_label("Rationale")).to_be_visible()
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")

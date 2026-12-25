@@ -25,3 +25,24 @@ Studio compares the supplied candidate list, bounded to 12 names per observation
 Discovery reports may supply observation `expectedRole` and token `kind`, `role` and `settings` (setting name to scalar string). For example a token with value `4px` and settings `{"wide":"24px"}` differs from a frozen `4px` under wide. Unsupported expressions and incompatible units remain unresolved. These are supplied comparisons, without browser cascade evaluation. Ordinary CSS discovery provides no implicit roles or alternate settings. Verify the provenance of any enriched report.
 
 See [external measurements](REAL_WORLD_VALIDATION.md) and [decision procedure](REVIEW_WORKFLOW.md).
+
+## Pass 12 · Check a documented spacing dependency
+
+A repeated literal can agree with a spec today and diverge when a control changes. Supply an independently documented relationship in a local evidence file. For a one-line badge.css containing `.badge{gap:6px}` and a separate CSS file defining `:root{--control:4px}`, use
+
+```json
+[{
+  "fileName": "badge.css", "selector": ".badge", "property": "gap",
+  "line": 1, "column": 8, "value": "6px", "context": [],
+  "source": "Badge specification, spacing example",
+  "expression": "calc(var(--control) + 2px)",
+  "settings": {"wide": "24px"}
+}]
+```
+
+Run `node scripts/discover.mjs --root ./example --evidence evidence.json --json > review.json`. Open review.json in Studio and search for the specification. The scanned default yields 6px. Overriding the referenced token with 24px yields 26px. Studio shows the discrepancy in First and disables scalar proposals. Check the original source before taking action. The source field is a supplied citation, with no automatic verification.
+
+- Copy file, selector, property, one-based coordinates, raw value and enclosing context from a current scan. Omitted context means an empty chain. A missing, stale or duplicate target fails the command with exit 2. A matching location alone cannot establish provenance.
+- Supply at most 1,000 entries in a 1 MiB file and 20 named settings per entry. Use unique JSON keys. A setting supplies the referenced token's value, not the result.
+- One binary length addition or subtraction with one variable and a unit-compatible literal is supported. The existing calculator accepts px, em or rem with up to three fractional digits. Missing definitions, two references, runtime units and unsupported calculations remain unresolved. Differences or unresolved comparisons enter First. Fully matching comparisons follow ordinary ordering.
+- Dependency evidence separates groups. It never writes an expectation or changes drift enforcement. With no evidence file the scanner does not guess the formula.
