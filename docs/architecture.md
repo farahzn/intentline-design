@@ -11,7 +11,7 @@ Callers supply a filename and source text. The engine does no file discovery and
 
 ## Decisions for pass 01
 
-1. **Keep the engine independent of React.** npm workspaces share a lockfile and local package resolution. All packages are private. Studio has only a manifest. Give it browser-specific compiler settings when UI work starts.
+1. **Keep the engine independent of React.** npm workspaces share a lockfile and local package resolution. All packages are private. Studio uses a separate strict DOM and JSX configuration.
 2. **Use native parsers.** PostCSS preserves declaration locations. The TypeScript compiler distinguishes JSX from type assertions and is a runtime dependency. Native trees couple internal analysis to parser versions, so future reports should contain plain data.
 3. **Compile before testing.** Strict NodeNext compilation produces the same ESM entry point the tests import. Node's test runner avoids a separate transform pipeline. The JavaScript tests exercise runtime behavior and are outside the TypeScript check.
 4. **Keep processing local.** No database, authentication, hosted backend or paid AI API is required. Future automation should consume the same deterministic report as Studio.
@@ -48,3 +48,7 @@ For a standalone var(--name), the engine looks up the exact custom property name
 Reference comparisons require both roles and compatible kinds. Missing roles, unknown references and incompatible kinds produce diagnostics. Literal CSS retains value-only checks. Invisible findings retain the original expression, both token IDs, declared values, roles, equality result and declaration location.
 
 The dictionary supplies resolved values for one context. The scanner does not evaluate stylesheet custom property definitions, alias chains, fallbacks, composite expressions or runtime overrides. Equality uses Pass 02 normalization and cannot prove browser rendering across themes.
+
+## Pass 04 — Visual Inconsistency Explorer
+
+Node generates the sample from CSS fixtures before Vite starts or builds. Studio validates imported report fields with Zod and renders them as text. Only validated hex strings supply swatch colors. Filtering precedes grouping so a file search narrows the source list as well as the counts. Reports carry declaration evidence and coordinates. Opening files in an editor requires a future integration.

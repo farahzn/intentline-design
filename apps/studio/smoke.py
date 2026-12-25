@@ -1,0 +1,45 @@
+"""Run after npm run build with Python Playwright and Chromium installed."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from shutil import which
+from threading import Thread
+
+from playwright.sync_api import sync_playwright, expect
+
+handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).parent / "dist")
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
+    Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=which("chromium"))
+    for width in (1280, 375):
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(f"http://127.0.0.1:{server.server_port}")
+        expect(page.locator(".row")).to_have_count(6)
+        expect(page.locator(".file")).to_have_count(3)
+        expect(page.locator(".logo svg")).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.get_by_role("button", name="Invisible", exact=False).first.click()
+        expect(page.locator(".row")).to_have_count(2)
+        expect(page.locator(".detail")).to_contain_text("Role · border")
+        page.locator(".row").last.click()
+        expect(page.locator(".detail")).to_contain_text("Role · icon")
+        search = page.get_by_role("searchbox")
+        search.fill("Toast.css")
+        expect(page.locator(".file")).to_have_count(1)
+        expect(page.locator(".file")).to_contain_text("Toast.css:2:3")
+        search.fill("unknown")
+        page.get_by_text("Reset filters").click()
+        expect(page.locator(".row")).to_have_count(6)
+        for data in [b"{}", b'{"findings":[],"matched":2,"diagnostics":[]}']:
+            page.locator("#load").set_input_files(
+                {"name": "local.json", "mimeType": "application/json", "buffer": data}
+            )
+            if data == b"{}":
+                expect(page.get_by_role("alert")).to_be_visible()
+        expect(page.locator(".detail")).to_contain_text("2 matched")
+        page.get_by_text("Restore sample").click()
+        expect(page.locator(".row")).to_have_count(6)
+        page.close()
+        print(f"Passed at {width}px")
+    browser.close()
+    server.shutdown()

@@ -1,0 +1,339 @@
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  Upload,
+  Layers,
+  Search,
+  Eye,
+  EyeOff,
+  FileCode2,
+  ChevronRight,
+  ScanLine,
+  Ruler,
+  MapPin,
+} from "lucide-react";
+import { z } from "zod";
+import raw from "./sample.json?raw";
+import "./style.css";
+
+const str = z.string();
+const semantic = {
+  observedRole: str,
+  expectedRole: str,
+  observedToken: str,
+  observedValue: str,
+};
+const base = z.object({
+  selector: str,
+  property: str,
+  token: str,
+  expected: str,
+  observed: str,
+  location: z.object({
+    fileName: str,
+    line: z.number().int().positive(),
+    column: z.number().int().positive(),
+  }),
+});
+const schema = z.object({
+  matched: z.number().int().nonnegative(),
+  diagnostics: z.array(z.object({ reason: str })),
+  findings: z.array(
+    z.discriminatedUnion("ruleId", [
+      base
+        .extend({ ruleId: z.literal("visible-drift") })
+        .extend(z.object(semantic).partial().shape),
+      base.extend({
+        ...semantic,
+        ruleId: z.literal("invisible-drift"),
+        equalValues: z.literal(true),
+      }),
+    ]),
+  ),
+});
+const sample = schema.parse(JSON.parse(raw));
+type Item = (typeof sample.findings)[number];
+const invisible = (f: Item) => f.ruleId === "invisible-drift";
+const color = (v: string) =>
+  /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(v);
+function Badge({ item }: { item: Item }) {
+  const hidden = invisible(item),
+    Icon = hidden ? EyeOff : Eye;
+  return (
+    <span className={hidden ? "badge purple" : "badge"}>
+      <Icon size={14} />
+      {hidden ? "Invisible" : "Visible"} drift
+    </span>
+  );
+}
+function Explorer({ report }: { report: typeof sample }) {
+  const [query, search] = useState(""),
+    [tab, filter] = useState("All"),
+    [selected, select] = useState("");
+  const groups = new Map<string, Item[]>();
+  const counts: Record<string, number> = { All: 0, Visible: 0, Invisible: 0 };
+  for (const f of report.findings) {
+    const { location, selector, ...values } = f;
+    const type = invisible(f) ? "Invisible" : "Visible";
+    if (
+      ![...Object.values(values), selector, location.fileName]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    )
+      continue;
+    counts.All!++;
+    counts[type]!++;
+    if (tab !== "All" && tab !== type) continue;
+    const key = JSON.stringify(values);
+    const list = groups.get(key) ?? [];
+    list.push(f);
+    groups.set(key, list);
+  }
+  const active = groups.get(selected) ?? groups.values().next().value ?? [];
+  const item = active[0];
+  return (
+    <>
+      {report.diagnostics.length > 0 && (
+        <details>
+          <summary>{report.diagnostics.length} unresolved checks</summary>
+          {report.diagnostics.map((d, i) => (
+            <div key={i}>{d.reason}</div>
+          ))}
+        </details>
+      )}
+      <div className="layout">
+        <section>
+          <div className="controls">
+            <label>
+              <Search size={18} />
+              <input
+                aria-label="Search findings"
+                type="search"
+                placeholder="Search tokens, selectors, files…"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+            </label>
+            <nav>
+              {Object.entries(counts).map(([name, n]) => (
+                <button
+                  key={name}
+                  aria-pressed={tab === name}
+                  onClick={() => filter(name)}
+                >
+                  {name} <small>{n}</small>
+                </button>
+              ))}
+            </nav>
+          </div>
+          <div className="groups">
+            <b>{groups.size} groups</b>
+            <span>Occurrences</span>
+          </div>
+          {[...groups].map(([key, list]) => {
+            const f = list[0]!,
+              v = f.observedValue ?? f.observed;
+            return (
+              <button
+                key={key}
+                className="row"
+                aria-pressed={list === active}
+                onClick={() => select(key)}
+              >
+                <span className="pair">
+                  {color(v) ? (
+                    <>
+                      <i style={{ background: v }} />
+                      <i
+                        style={{
+                          background: color(f.expected)
+                            ? f.expected
+                            : undefined,
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <Ruler size={21} />
+                  )}
+                </span>
+                <span className="name">
+                  <strong>{f.token}</strong>
+                  <span>
+                    {invisible(f) ? <EyeOff size={14} /> : <Eye size={14} />}
+                    {f.property}
+                  </span>
+                </span>
+                <small>{list.length}</small>
+                <ChevronRight size={16} />
+              </button>
+            );
+          })}
+          {!item && <p>No groups to display</p>}
+        </section>
+        <section className="detail" aria-live="polite">
+          {item ? (
+            <>
+              <div className="between">
+                <Badge item={item} />
+                <code>{item.property}</code>
+              </div>
+              <h2>{item.token}</h2>
+              <p>
+                {invisible(item)
+                  ? "The values match, but the token roles differ."
+                  : "The observed value differs from the expected token value."}
+              </p>
+              <div className="compare">
+                {[item.observedValue ?? item.observed, item.expected].map(
+                  (v, i) => (
+                    <article key={i}>
+                      <div
+                        className="swatch"
+                        style={{ background: color(v) ? v : undefined }}
+                      >
+                        {!color(v) && <b>{v}</b>}
+                      </div>
+                      <div className="caption">
+                        {i ? "Expected" : "Observed"}
+                        <strong>{v}</strong>
+                        <code>
+                          {i
+                            ? item.token
+                            : (item.observedToken ?? "Literal value")}
+                        </code>
+                        {(i ? item.expectedRole : item.observedRole) && (
+                          <div>
+                            Role · {i ? item.expectedRole : item.observedRole}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  ),
+                )}
+                <span className="arrow">
+                  <ArrowRight size={18} />
+                </span>
+              </div>
+              <h3>
+                <ScanLine size={18} />
+                Declaration
+              </h3>
+              <pre>
+                {item.property}: <em>{item.observed}</em>;
+              </pre>
+              <h3>
+                <MapPin size={18} />
+                Source locations <small>{active.length}</small>
+              </h3>
+              {active.map(({ location: l, selector }, i) => (
+                <div className="file" key={i}>
+                  <FileCode2 size={17} />
+                  <code>
+                    {l.fileName}:{l.line}:{l.column}
+                  </code>
+                  <span>{selector}</span>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <h2>
+                {report.findings.length
+                  ? "No matching findings"
+                  : "No drift findings"}
+              </h2>
+              <p>
+                {report.matched} matched declarations ·{" "}
+                {report.diagnostics.length} unresolved checks
+              </p>
+              <button
+                onClick={() => {
+                  search("");
+                  filter("All");
+                }}
+              >
+                Reset filters
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+function App() {
+  const [data, set] = useState({ name: "Sample report", report: sample }),
+    [error, fail] = useState(false);
+  return (
+    <>
+      <header>
+        <div className="wrap between">
+          <div className="brand">
+            <span className="logo">
+              <Layers />
+            </span>
+            Intentline <span>/</span> <b>Studio</b>
+          </div>
+          <button
+            className="import"
+            onClick={() => document.getElementById("load")?.click()}
+          >
+            <Upload size={16} />
+            Import report
+          </button>
+          <input
+            hidden
+            id="load"
+            type="file"
+            accept=".json"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file) return;
+              try {
+                set({
+                  name: file.name,
+                  report: schema.parse(JSON.parse(await file.text())),
+                });
+                fail(false);
+              } catch {
+                fail(true);
+              }
+            }}
+          />
+        </div>
+      </header>
+      <main className="wrap">
+        <h1>Inconsistency explorer</h1>
+        <div className="meta">
+          <FileCode2 size={16} />
+          {data.name} · {data.report.findings.length} findings across{" "}
+          {new Set(data.report.findings.map((f) => f.location.fileName)).size}{" "}
+          files
+          {data.report !== sample && (
+            <button
+              onClick={() => {
+                set({ name: "Sample report", report: sample });
+                fail(false);
+              }}
+            >
+              Restore sample
+            </button>
+          )}
+        </div>
+        {error && (
+          <p role="alert">
+            Could not read this file. Select an Intentline JSON report.
+          </p>
+        )}
+        <Explorer
+          key={data.name + String(data.report === sample)}
+          report={data.report}
+        />
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

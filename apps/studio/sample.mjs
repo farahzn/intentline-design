@@ -1,0 +1,44 @@
+import { analyzeCss } from "@intentline/engine";
+import { writeFileSync } from "node:fs";
+
+const tokens = {
+  "--action-primary": { kind: "color", value: "#6941E6", role: "action" },
+  "--text-muted": { kind: "color", value: "#667085", role: "text" },
+  "--border-strong": { kind: "color", value: "#667085", role: "border" },
+  "--space-md": { kind: "length", value: "16px" },
+  "--surface-success": { kind: "color", value: "#16A379", role: "surface" },
+  "--icon-success": { kind: "color", value: "#16A379", role: "icon" },
+  "--radius-sm": { kind: "length", value: "6px" },
+  "--text-danger": { kind: "color", value: "#D33155", role: "text" },
+};
+const findings = [
+  [
+    "background-color",
+    "--action-primary",
+    "#4285F4",
+    "Button",
+    "Banner",
+    "Checkout",
+  ],
+  ["color", "--text-muted", "var(--border-strong)", "Caption", "Badge"],
+  ["padding", "--space-md", "12px", "Card", "Dialog", "Panel", "Banner"],
+  ["fill", "--icon-success", "var(--surface-success)", "Status", "Toast"],
+  ["border-radius", "--radius-sm", "10px", "Input", "Button"],
+  ["color", "--text-danger", "#F97316", "Alert"],
+].flatMap(([property, token, value, ...components]) =>
+  components.map((name) => {
+    const selector = "." + name.toLowerCase();
+    const report = analyzeCss({
+      fileName: "src/components/" + name + ".css",
+      source: selector + " {\n  " + property + ": " + value + ";\n}",
+      tokens,
+      expectations: [{ selector, property, token }],
+    });
+    if (report.findings.length !== 1) throw Error("Unexpected sample result");
+    return report.findings[0];
+  }),
+);
+writeFileSync(
+  "sample.json",
+  JSON.stringify({ findings, diagnostics: [], matched: 0 }),
+);
