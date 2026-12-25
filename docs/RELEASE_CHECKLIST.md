@@ -2,6 +2,14 @@
 
 **Decision: NO-GO.** Internal evaluation with trusted local inputs can continue. A checked item records evidence for this audit only. Recheck the exact candidate before release.
 
+## Pass 09 update
+
+- [x] Run a pinned external CSS study against upstream assertions. Record exclusions, unsupported expressions, injected outcomes and the existing validator comparison in [validation](REAL_WORLD_VALIDATION.md).
+- [x] Test malformed reports, combined row and size caps, named controls, Enter, Space, Escape and focus recovery. Record [capacity limits](PERFORMANCE_LIMITS.md).
+- [x] Test duplicate-key rejection and review decision logic. Verify [current protection state](BASELINE_GOVERNANCE.md) without changing settings.
+- [ ] Obtain independent maintainer sign-off on a larger prelabelled set including cross-theme semantic cases. Freeze labels before scanning.
+- [ ] Confirm an eligible second reviewer, enable protections with owner authorization and verify the live negative and positive PR paths. Unit tests alone cannot close this gate.
+
 ## Verified locally
 
 - [x] Confirm Pass 07 ancestry, clean start, configured GitHub author and separate Pass 08 branch.
@@ -14,13 +22,13 @@
 
 - [ ] Engineering and repository owner review the full diff from main. Protect policy, workflow and baseline changes with required review. Verify a PR cannot silently weaken the gate by editing its own controls.
 - [ ] Product and engineering agree on a supported CSS subset. Review nested declarations newly exposed by context-aware baseline matching and retire obsolete allowances.
-- [ ] Validate an independently maintained design system with its owner. Record coverage, missed drift, false positives and acceptable report sizes. Set an import limit or demonstrate responsive behavior within documented bounds.
+- [ ] Validate an independently maintained design system with its owner. Record coverage, missed drift, false positives and acceptable report sizes. Validate the import limits on representative hardware.
 - [ ] Verify keyboard-only operation and announcements with a screen reader, physical touch use, zoom and contrast. Address critical issues and record owner sign-off. Treat [brand migration](DESIGN_SYSTEM_GAPS.md) as a separate review.
 - [ ] Require green hosted checks on the final reviewed SHA. Inspect browser steps individually. Preserve logs, confirm no secrets or private fixture contents in artifacts and remove the temporary audit branch trigger when retiring the branch.
 - [ ] Review public documentation for exact CSS scope, local data handling, report contents, diagnostic exit codes and advisory confidence. Agree on support, rollback owner and explicit release approval.
 
 ## Integration and rollback
 
-Use one reviewed comparison of the cumulative Pass 08 tip against main. Earlier tips are ancestors. Avoid merging each branch individually. Require the drift check, keep original history and obtain explicit merge approval. No merge, branch protection change, publishing or deployment was performed during this audit.
+Use one reviewed comparison of the cumulative Pass 09 tip against main. Earlier tips are ancestors. Avoid merging each branch individually. Require the drift check, keep original history and obtain explicit merge approval. No merge, branch protection change, publishing or deployment was performed during this audit.
 
 If a later release fails, stop promotion. Reproduce against the last reviewed SHA, revert the offending change through a reviewed commit and repeat the same checks. Restore policy and baseline together when necessary. Never regenerate a baseline merely to make CI pass.

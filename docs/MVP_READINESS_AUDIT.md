@@ -1,4 +1,20 @@
-# Intentline Pass 08 · MVP readiness audit
+# Intentline MVP readiness audit
+
+## Pass 09 decision — NO-GO for a limited public MVP
+
+Internal trials can continue. [External validation](REAL_WORLD_VALIDATION.md) established a narrow, useful result. [Governance](BASELINE_GOVERNANCE.md) and [report limits](PERFORMANCE_LIMITS.md) describe what is protected and what remains open.
+
+| Luri principle | Evidence and decision |
+| --- | --- |
+| Purpose | Detected two injected spacing errors outside Intentline and separated new debt from an accepted duplicate. The native checker covers literal policy more broadly. Retain both. |
+| Functionality | Conditional. Two configured declarations among 349 eligible, one evaluated successfully. An upstream propagation failure required the second setting to detect. Computed expressions and semantic intent without explicit policy remain unresolved. |
+| Perfection | Improved keyboard access and bounded report imports. Activation moves focus to evidence, Escape returns to the selected row, and reset restores search focus. No screen-reader or physical-device sign-off. |
+
+High priority remains independent approval. Main reported no enforcement and only one writer was visible. The new review check is advisory until protected and tested against real PR review events. Independent ground-truth sign-off remains pending by design. No repository settings changed.
+
+Local clean install, strict checks, builds, 23 engine and 12 CLI/governance tests passed. npm audit reported zero known vulnerabilities, with 27 verified registry signatures and 14 attestations. [Hosted run](https://github.com/farahzn/intentline-design/actions/runs/51800768343) passed all three browser engines. An additional local axe 4.14.1 run found a visible label mismatch in the new row naming. Moving added text into the accessible description resolved it. Sample and diagnostics then returned zero violations. This does not certify accessibility.
+
+## Historical Pass 08 decision
 
 **NO-GO for a limited public MVP.** Continue internal trials with trusted reports. The constrained CSS workflow works end to end. We still lack an independent project trial, proof that contributors cannot weaken enforcement without review, and assistive-technology validation. These are release judgments. They do not imply that a specific repository protection is absent.
 
