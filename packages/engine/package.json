@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./dist/index.js",
+    "./confidence": "./dist/confidence.js",
     "./preview": "./dist/preview.js"
   },
   "scripts": {

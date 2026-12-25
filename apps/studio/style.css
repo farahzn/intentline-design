@@ -421,3 +421,16 @@ details {
   color: #854600;
   font-size: 13px;
 }
+.confidence {
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.confidence ul {
+  padding-left: 18px;
+  color: var(--gray);
+}
+.confidence h3 {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}

@@ -58,3 +58,13 @@ Node generates the sample from CSS fixtures before Vite starts or builds. Studio
 A browser-safe engine export shares normalization with the scanner without importing PostCSS or TypeScript. Each theme supplies its own resolved token dictionary. The current side preserves a literal or looks up a standalone CSS variable. The proposed side looks up the expectation token. Missing entries never fall back to the scan value or another theme.
 
 Rows classify normalized values as changed, unchanged or unresolved. Unsupported expressions, incompatible kinds and incomparable units stay unresolved. A changed value for Invisible Drift warrants review because the scan found equal values. This comparison cannot predict actual rendering, contrast, cascade effects or whether a change is beneficial. Theme aliases must be resolved upstream.
+
+## Pass 06 — Resolution confidence
+
+The browser-safe function assessResolution evaluates the expected token for one finding. It recalculates the preview from the supplied themes and checks the normalized scan values against the drift classification. Its output includes preview rows, supporting evidence, manual review reasons and blockers. The first applicable decision wins.
+
+1. **Withheld** when evidence conflicts or is incomplete. Examples include no themes, unresolved comparisons, reference inconsistencies, kind changes and missing or contradictory semantic roles.
+2. **Review needed** when any theme changes value or the finding concerns visible drift. A literal supplies no observed token role.
+3. **High** when a semantic correction preserves the value in every supplied theme and both roles agree with the scan throughout.
+
+Confidence describes the supplied evidence only. The engine cannot detect omitted themes, verify policy authorship, resolve aliases, evaluate contrast or guarantee browser rendering. The level is a deterministic decision, with no probability attached.

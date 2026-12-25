@@ -1,4 +1,5 @@
-import { previewFix, type Themes } from "@intentline/engine/preview";
+import { assessResolution } from "@intentline/engine/confidence";
+import { type Themes } from "@intentline/engine/preview";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -46,6 +47,7 @@ const schema = z.object({
         z.object({
           kind: z.enum(["color", "length"]),
           value: str,
+          role: str.optional(),
         }),
       ),
     )
@@ -71,11 +73,44 @@ const invisible = (f: Item) => f.ruleId === "invisible-drift";
 const color = (v: string) =>
   /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(v);
 function Preview({ item, themes }: { item: Item; themes: Themes }) {
-  const rows = previewFix(item, themes);
+  const { rows, level, recommendation, support, review, blockers } =
+    assessResolution(item, themes);
   const changed = rows.filter((row) => row.status === "changed").length;
   const unresolved = rows.filter((row) => row.status === "unresolved").length;
   return (
     <div className="preview">
+      <div className="confidence">
+        <h3>
+          Resolution confidence{" "}
+          <small
+            className={
+              level === "high"
+                ? "unchanged"
+                : level === "withheld"
+                  ? "unresolved"
+                  : "changed"
+            }
+          >
+            {
+              { high: "High", review: "Review needed", withheld: "Withheld" }[
+                level
+              ]
+            }
+          </small>
+        </h3>
+        <strong>
+          {recommendation
+            ? "Recommended token: " + recommendation
+            : level === "review"
+              ? "Review the proposed change manually."
+              : "No recommendation until the evidence is complete and consistent."}
+        </strong>
+        <ul>
+          {[...blockers, ...review, ...support].map((reason, i) => (
+            <li key={i}>{reason}</li>
+          ))}
+        </ul>
+      </div>
       <h3>
         <Layers size={18} />
         Cross-theme fix preview

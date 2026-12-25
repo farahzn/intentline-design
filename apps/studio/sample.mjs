@@ -43,10 +43,12 @@ const themes = {
   Dark: {
     ...tokens,
     "--action-primary": { kind: "color", value: "#AC97FF" },
-    "--text-muted": { kind: "color", value: "#CBD5E1" },
-    "--border-strong": { kind: "color", value: "#475569" },
+    "--text-muted": { kind: "color", value: "#CBD5E1", role: "text" },
+    "--border-strong": { kind: "color", value: "#475569", role: "border" },
   },
   "High contrast": {
+    "--icon-success": tokens["--icon-success"],
+    "--surface-success": tokens["--surface-success"],
     "--action-primary": { kind: "color", value: "#3811AB" },
     "--border-strong": { kind: "color", value: "#000000" },
     "--space-md": tokens["--space-md"],

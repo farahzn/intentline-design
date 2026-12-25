@@ -1,5 +1,5 @@
 export interface Token {
-  role?: string;
+  role?: string | undefined;
   kind: "color" | "length";
   value: string;
 }
@@ -30,6 +30,10 @@ export interface Evidence extends Expectation {
 }
 
 export interface VisibleFinding extends Evidence {
+  observedValue?: string | undefined;
+  observedToken?: string | undefined;
+  observedRole?: string | undefined;
+  expectedRole?: string | undefined;
   ruleId: "visible-drift";
 }
 

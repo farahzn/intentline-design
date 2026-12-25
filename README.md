@@ -2,7 +2,7 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 05 — Cross-theme Fix Preview
+## Pass 06 — Evidence-based Resolution Confidence
 
 The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. File discovery and remediation remain out of scope.
 
@@ -93,3 +93,18 @@ const json = JSON.stringify({ ...report, themes });
 ```
 
 Add custom theme names using the same structure. Reports without themes still open. To compute rows separately, import `previewFix` from `@intentline/engine/preview` and call `previewFix(finding, themes)`.
+
+## Assess a proposed resolution
+
+Studio shows the evidence for each selected group above the theme preview. In the sample, inspect `--icon-success` for a supported role correction, `--action-primary` for manual review and `--text-muted` for a missing replacement.
+
+For semantic checks, include a `role` string on both token entries in each supplied theme. The preview example above intentionally supplies values only. Add `role: "text"` to each ink entry and `role: "border"` to each edge entry to verify the roles.
+
+```js
+import { assessResolution } from "@intentline/engine/confidence";
+
+const assessment = assessResolution(report.findings[0], themes);
+console.log(assessment.level, assessment.recommendation, assessment.blockers);
+```
+
+Only high confidence returns a recommended token ID. No assessment applies an edit.
