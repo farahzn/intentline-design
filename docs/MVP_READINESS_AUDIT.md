@@ -1,5 +1,9 @@
 # Intentline MVP readiness audit
 
+## Pass 14 · GO for supervised trials, NO-GO for public MVP
+
+The [candidate assessment](RELEASE_CANDIDATE.md) records product evidence and blockers. Automation reached the expected evidence in both scripted orders and recovered a flag in a fresh session. The study has zero independent responses. Human comprehension, accessibility and team governance remain open. No change to scanning coverage or protected-branch settings.
+
 ## Pass 13 · GO for facilitated trials, NO-GO for public MVP
 
 - **Purpose.** Two synthetic reports let people compare explicit enforcement with advisory discovery before scanning a project. No evidence yet establishes first-time comprehension.

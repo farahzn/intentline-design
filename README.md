@@ -1,5 +1,9 @@
 # Intentline
 
+## Pass 14 — Internal evaluation
+
+Use the [candidate preparation and verification guide](docs/RELEASE_CANDIDATE.md) to create a local, sample-only trial package. The [study protocol](docs/USABILITY_VALIDATION.md) separates automated task rehearsal from independent feedback. Keep participant responses outside the repository.
+
 ## Pass 13 — Studio first use
 
 Run `npm ci --ignore-scripts`, then `npm run dev`. Open **Quick guide** to explore the enforcement sample or **Try discovery** to review six observations across three synthetic files. The samples run locally. Use **Enforcement sample** to return. Review the [visual system](docs/DESIGN_SYSTEM_GAPS.md) and [independent study protocol](docs/USABILITY_VALIDATION.md).

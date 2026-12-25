@@ -1,5 +1,12 @@
 # Limited public MVP release checklist
 
+## Pass 14 · Internal evaluation candidate
+
+- [x] Run a clean build, audit dependencies and rehearse both study orders in Chromium, including fresh-session restoration.
+- [x] Recheck Workspace evidence and query branch protection without modifying settings.
+- [ ] For each distribution, verify the [candidate archive](RELEASE_CANDIDATE.md) and the hosted Chromium, Firefox and WebKit jobs against its exact commit.
+- [ ] Collect independent results, address errors and complete manual accessibility, brand and team governance review. No public release authorized.
+
 ## Pass 13 · Product experience
 
 - [x] Apply light semantic colors, ship local font licenses and test configured contrast pairs.

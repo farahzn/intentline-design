@@ -1,5 +1,25 @@
 # Studio usability validation
 
+## Pass 14 · Recording independent evidence
+
+**No independent sessions recorded.** The template has only a header. Browser rehearsals and synthetic test inputs are excluded from the study. Use the [trial package procedure](RELEASE_CANDIDATE.md) and the scoring key below. Keep all completed CSVs outside the checkout.
+
+Use one anonymous session code and order A or B per participant. Record one row for each attempted task in the [original template](study/RESULTS.csv). Use these task identifiers in participant sheet order.
+
+| ID | Task | View |
+| --- | --- | --- |
+| roles | Compare roles and themes | explorer |
+| location | Find source and return | explorer |
+| white | Investigate shared backgrounds | A patterns, B occurrences |
+| gap | Locate repeated spacing | A occurrences, B patterns |
+| badge | Explain setting difference | actual view used |
+| draft | Recover the unfinished note | actual view used |
+| restore | Export and recover the same flag | actual view used |
+
+Use lowercase view values. Record elapsed seconds, nonnegative integer counts for help requests, incorrect decisions and lost edits, and optional confidence from 1 to 5. Outcomes are independent, assisted, incorrect or abandoned. A participant who completed a task with facilitator help is assisted. Record voluntary use of the guide separately in redacted notes. Missing tasks stay absent. Do not assign success to an unattempted task.
+
+Run `python scripts/study_results.py /private/path/results.csv`. The output separates task and order, counts outcomes, reports missing tasks among recorded sessions and calculates median seconds only for independent completion. A null median means no such completions. Totals exclude participant IDs and free text. Treat small groups as sensitive. Review the anonymized context separately before comparing results. This utility cannot establish consent, identity, independence or semantic correctness.
+
 ## Pass 13 · First-use study
 
 **Participant count 0.** No independent participants were available in the development session. The following is a runnable protocol. No user success rate, preference or time savings can be inferred from automated runs.

@@ -1,5 +1,9 @@
 # External CSS validation
 
+## Pass 14 · Repeatability
+
+Reran the Pass 12 procedures on the pinned Workspace revision below. The unannotated JSON was byte-identical to the archived Pass 11 scan, with 471 observations in 305 patterns. The isolated frozen badge again matched 6px at default and differed from 26px under the supplied wide setting. Both scalar proposals remained unavailable. Chromium recovered the saved flag at 1280 and 320 CSS pixels. No new independent labels or participant observations were collected.
+
 ## Pass 12 · Recovery and derived spacing
 
 Reran the default scan on the unchanged revision below. Byte comparison against the archived Pass 11 report succeeded. All 471 occurrences still map once to 305 groups. No default discovery coverage increase.
