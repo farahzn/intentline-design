@@ -52,3 +52,9 @@ The dictionary supplies resolved values for one context. The scanner does not ev
 ## Pass 04 — Visual Inconsistency Explorer
 
 Node generates the sample from CSS fixtures before Vite starts or builds. Studio validates imported report fields with Zod and renders them as text. Only validated hex strings supply swatch colors. Filtering precedes grouping so a file search narrows the source list as well as the counts. Reports carry declaration evidence and coordinates. Opening files in an editor requires a future integration.
+
+## Pass 05 — Cross-theme Fix Preview
+
+A browser-safe engine export shares normalization with the scanner without importing PostCSS or TypeScript. Each theme supplies its own resolved token dictionary. The current side preserves a literal or looks up a standalone CSS variable. The proposed side looks up the expectation token. Missing entries never fall back to the scan value or another theme.
+
+Rows classify normalized values as changed, unchanged or unresolved. Unsupported expressions, incompatible kinds and incomparable units stay unresolved. A changed value for Invisible Drift warrants review because the scan found equal values. This comparison cannot predict actual rendering, contrast, cascade effects or whether a change is beneficial. Theme aliases must be resolved upstream.

@@ -38,7 +38,21 @@ const findings = [
     return report.findings[0];
   }),
 );
+const themes = {
+  Light: tokens,
+  Dark: {
+    ...tokens,
+    "--action-primary": { kind: "color", value: "#AC97FF" },
+    "--text-muted": { kind: "color", value: "#CBD5E1" },
+    "--border-strong": { kind: "color", value: "#475569" },
+  },
+  "High contrast": {
+    "--action-primary": { kind: "color", value: "#3811AB" },
+    "--border-strong": { kind: "color", value: "#000000" },
+    "--space-md": tokens["--space-md"],
+  },
+};
 writeFileSync(
   "sample.json",
-  JSON.stringify({ findings, diagnostics: [], matched: 0 }),
+  JSON.stringify({ themes, findings, diagnostics: [], matched: 0 }),
 );

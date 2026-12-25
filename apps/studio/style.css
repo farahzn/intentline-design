@@ -351,3 +351,73 @@ details {
     font-size: 11px;
   }
 }
+.preview {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.preview p {
+  font-size: 13px;
+  margin: 12px 0;
+}
+.proposal,
+.values code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proposal {
+  flex-wrap: wrap;
+  background: #f4f1ff;
+  color: #5133b9;
+  padding: 12px;
+  border-radius: 9px;
+}
+.theme {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin: 8px 0;
+}
+.values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.values span {
+  color: var(--gray);
+  font-size: 12px;
+}
+.values code {
+  margin-top: 5px;
+  font-size: 13px;
+}
+.values i {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #0002;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.changed {
+  background: #eee9ff;
+  color: #5332bc;
+}
+.unchanged {
+  background: #e5f7ef;
+  color: #116349;
+}
+.unresolved,
+.warning {
+  background: #fff3dd;
+  color: #854600;
+}
+.warning {
+  padding: 10px;
+  border-radius: 8px;
+}
+.reason {
+  margin-top: 9px;
+  color: #854600;
+  font-size: 13px;
+}

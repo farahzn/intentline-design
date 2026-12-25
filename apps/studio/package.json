@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@intentline/engine": "*",
     "lucide-react": "^1.96.0",
     "react": "^19.2.0",
     "react-dom": "^19.3.1",

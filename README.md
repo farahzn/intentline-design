@@ -2,7 +2,7 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 04 — Visual Inconsistency Explorer
+## Pass 05 — Cross-theme Fix Preview
 
 The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. File discovery and remediation remain out of scope.
 
@@ -13,7 +13,7 @@ npm ci
 npm run check
 ```
 
-- `npm run typecheck` checks engine and Studio source without emitting files.
+- `npm run typecheck` checks both workspaces and builds engine declarations for Studio.
 - `npm run build` emits ESM and declarations under `packages/engine/dist` and builds Studio in `apps/studio/dist`.
 - `npm test` rebuilds the engine and runs Node tests through the package export.
 - `npm run check` runs typechecking, engine tests and both builds.
@@ -71,3 +71,25 @@ Run `npm run dev` from the root and open the local Vite URL. Studio starts with 
 Search by selector, token, value, role or filename. Tabs count matching occurrences. Each group combines identical evidence across selectors and source locations. Select a row to compare values, inspect roles and read file paths with one-based lines and columns. Diagnostics are listed separately by reason.
 
 After building, run `python apps/studio/smoke.py` for desktop and mobile checks with Python Playwright and Chromium installed separately.
+
+## Preview a replacement across themes
+
+In the sample report, choose Invisible and select `--text-muted`. The current border token matches the text color in Light, differs in Dark and lacks a replacement mapping in High contrast. The preview uses the expected token from the finding. It never writes CSS.
+
+To enable this panel for your own report, add a top-level `themes` dictionary before saving the report as JSON. For example, with the semantic example above, store the result of `analyzeCss` in `report` and use the following mapping.
+
+```js
+const themes = {
+  Light: {
+    "--ink": { kind: "color", value: "#abc" },
+    "--edge": { kind: "color", value: "#aabbcc" }
+  },
+  Dark: {
+    "--ink": { kind: "color", value: "#fff" },
+    "--edge": { kind: "color", value: "#444" }
+  }
+};
+const json = JSON.stringify({ ...report, themes });
+```
+
+Add custom theme names using the same structure. Reports without themes still open. To compute rows separately, import `previewFix` from `@intentline/engine/preview` and call `previewFix(finding, themes)`.

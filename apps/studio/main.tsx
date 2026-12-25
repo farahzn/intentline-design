@@ -1,3 +1,4 @@
+import { previewFix, type Themes } from "@intentline/engine/preview";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -37,6 +38,18 @@ const base = z.object({
   }),
 });
 const schema = z.object({
+  themes: z
+    .record(
+      str.trim().min(1),
+      z.record(
+        str,
+        z.object({
+          kind: z.enum(["color", "length"]),
+          value: str,
+        }),
+      ),
+    )
+    .optional(),
   matched: z.number().int().nonnegative(),
   diagnostics: z.array(z.object({ reason: str })),
   findings: z.array(
@@ -57,6 +70,65 @@ type Item = (typeof sample.findings)[number];
 const invisible = (f: Item) => f.ruleId === "invisible-drift";
 const color = (v: string) =>
   /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(v);
+function Preview({ item, themes }: { item: Item; themes: Themes }) {
+  const rows = previewFix(item, themes);
+  const changed = rows.filter((row) => row.status === "changed").length;
+  const unresolved = rows.filter((row) => row.status === "unresolved").length;
+  return (
+    <div className="preview">
+      <h3>
+        <Layers size={18} />
+        Cross-theme fix preview
+      </h3>
+      {!rows.length ? (
+        <p>Include theme mappings in the report to preview this replacement.</p>
+      ) : (
+        <>
+          <div className="proposal">
+            <code>{item.observed}</code>
+            <ArrowRight size={16} />
+            <code>
+              {/^--[\w-]+$/.test(item.token)
+                ? "var(" + item.token + ")"
+                : item.token}
+            </code>
+          </div>
+          <p>
+            {changed} changed · {rows.length - changed - unresolved} unchanged ·{" "}
+            {unresolved} unresolved
+          </p>
+          {item.ruleId === "invisible-drift" && changed > 0 && (
+            <p className="warning">
+              The values matched in the scan. This role correction changes
+              appearance in {changed} {changed === 1 ? "theme" : "themes"}.
+            </p>
+          )}
+          {rows.map((row) => (
+            <div className="theme" key={row.theme}>
+              <div className="between">
+                <strong>{row.theme}</strong>
+                <small className={row.status}>{row.status}</small>
+              </div>
+              <div className="values">
+                {[row.before, row.after].map((v, i) => (
+                  <div key={i}>
+                    <span>{i ? "Proposed" : "Current"}</span>
+                    <code>
+                      {v && color(v) && <i style={{ background: v }} />}
+                      {v || "Unavailable"}
+                    </code>
+                  </div>
+                ))}
+              </div>
+              {row.reason && <div className="reason">{row.reason}</div>}
+            </div>
+          ))}
+          <p>Value comparison only. Source files stay unchanged.</p>
+        </>
+      )}
+    </div>
+  );
+}
 function Badge({ item }: { item: Item }) {
   const hidden = invisible(item),
     Icon = hidden ? EyeOff : Eye;
@@ -216,6 +288,7 @@ function Explorer({ report }: { report: typeof sample }) {
                   <ArrowRight size={18} />
                 </span>
               </div>
+              <Preview item={item} themes={report.themes ?? {}} />
               <h3>
                 <ScanLine size={18} />
                 Declaration
