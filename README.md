@@ -2,9 +2,9 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Foundation pass 01
+## Pass 02 — Visible Drift
 
-The private Node.js engine parses CSS, TypeScript and TSX strings. The Studio workspace reserves React for later development. No drift rules, file discovery, dashboard or remediation are available yet.
+The private Node.js engine parses CSS, TypeScript and TSX strings. The Studio workspace reserves React for later development. The engine checks explicit CSS expectations against tokens. File discovery, dashboard and remediation remain out of scope.
 
 Use Node.js 22.14+ and npm 10+ at the repository root.
 
@@ -19,3 +19,27 @@ npm run check
 - `npm run check` runs typechecking followed by the test workflow.
 
 See [product scope and milestones](docs/roadmap.md) and [architecture, decisions and limits](docs/architecture.md).
+
+## Check a CSS string
+
+After building, run this example from the workspace root with Node in ESM mode.
+
+```js
+import { analyzeCss } from "@intentline/engine";
+
+const report = analyzeCss({
+  fileName: "button.css",
+  source: ".button { color: #123; gap: 8px }",
+  tokens: {
+    ink: { kind: "color", value: "#abc" },
+    space: { kind: "length", value: "8px" },
+  },
+  expectations: [
+    { selector: ".button", property: "color", token: "ink" },
+    { selector: ".button", property: "gap", token: "space" },
+  ],
+});
+console.log(report);
+```
+
+Expect one color finding and one matching gap. Check diagnostics before treating an empty findings array as a clean result.

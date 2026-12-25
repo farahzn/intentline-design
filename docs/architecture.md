@@ -2,7 +2,7 @@
 
 ## Current boundary
 
-Callers supply a filename and source text. The engine does no file discovery and never executes the input. Its two synchronous entry points expose native trees for internal use.
+Callers supply a filename and source text. The engine does no file discovery and never executes the input. Its two synchronous parser entry points expose native trees for internal use.
 
 | Entry point | Result | Failure behavior |
 | --- | --- | --- |
@@ -22,4 +22,15 @@ A local caller will provide files, token definitions, theme mappings and semanti
 
 ## Technical limits
 
-Parsing cannot determine computed styles, runtime branches, dynamic CSS-in-JS or the active theme. A SourceFile alone provides no project-wide type or import resolution. Before enabling rules, surface parse diagnostics and distinguish unresolved inputs from clean results. Missing theme values, cyclic aliases and ambiguous roles must remain explicit unknowns. Equal colors alone cannot establish semantic intent or prove a replacement safe.
+Parsing cannot determine computed styles, runtime branches, dynamic CSS-in-JS or the active theme. A SourceFile alone provides no project-wide type or import resolution. CSS analysis surfaces parse diagnostics. TS and TSX rules will need equivalent safeguards. Missing theme values, cyclic aliases and ambiguous roles must remain explicit unknowns. Equal colors alone cannot establish semantic intent or prove a replacement safe.
+
+## Pass 02 — Visible Drift
+
+The public CssAnalysis contract accepts one stylesheet, a token dictionary keyed by ID and explicit expectations. Supply the appropriate token kind for each property. The engine does no CSS property grammar validation. Each expectation targets an exact, case-sensitive rule selector string and property. Selector lists must match in full. Repeated declarations and rules inside media queries are checked individually regardless of cascade or active theme.
+
+The report counts matching declarations and returns findings in expectation order, then source order. Each finding includes the token ID, selector, property, original observed and expected values, and one-based declaration line and column. The comparison accepts:
+
+- Three, four, six and eight digit hex colors with implicit opaque alpha.
+- Decimal px, rem and em lengths in the same unit, plus zero across units.
+
+Diagnostics identify malformed stylesheets, missing expectations in source, unknown tokens, conflicting targets, unsupported values (including variables) and incompatible units. Identical expectations are deduplicated. This is static declaration analysis. It cannot prove a rendered difference, infer semantic intent or evaluate TS and TSX styles.
