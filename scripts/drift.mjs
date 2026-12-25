@@ -4,7 +4,10 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { analyzeCss } from "@intentline/engine";
 
-const text = z.string().trim().min(1);
+const text = z
+  .string()
+  .min(1)
+  .refine((value) => value === value.trim(), "Remove surrounding whitespace");
 const tokens = z.record(
   text,
   z.strictObject({

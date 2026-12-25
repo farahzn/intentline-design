@@ -156,3 +156,4 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 /apps/studio/sample.json
+__pycache__/

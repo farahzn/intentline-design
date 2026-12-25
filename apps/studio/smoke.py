@@ -1,4 +1,6 @@
 """Run after npm run build with Python Playwright and Chromium installed."""
+from integration import exercise, reports
+from os import getenv
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,9 +12,10 @@ from playwright.sync_api import sync_playwright, expect
 handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).parent / "dist")
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(executable_path=which("chromium"))
-    for width in (1280, 375):
-        page = browser.new_page(viewport={"width": width, "height": 900})
+    browser = (pw.firefox.launch() if getenv("FIREFOX") else pw.chromium.launch(executable_path=which("chromium")))
+    cli_report, diagnostic = reports()
+    for width in (1280, 375, 320):
+        page = browser.new_page(has_touch=width < 800, is_mobile=width < 800 and not getenv("FIREFOX"), viewport={"width": width, "height": 900})
         page.goto(f"http://127.0.0.1:{server.server_port}")
         expect(page.locator(".row")).to_have_count(6)
         expect(page.locator(".file")).to_have_count(3)
@@ -48,6 +51,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         expect(page.locator(".detail")).to_contain_text("2 matched")
         page.get_by_text("Restore sample").click()
         expect(page.locator(".row")).to_have_count(6)
+        exercise(page, cli_report, diagnostic, width < 800)
         page.close()
         print(f"Passed at {width}px")
     browser.close()

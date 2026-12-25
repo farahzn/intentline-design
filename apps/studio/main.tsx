@@ -19,7 +19,7 @@ import { z } from "zod";
 import raw from "./sample.json?raw";
 import "./style.css";
 
-const str = z.string();
+const str = z.string().refine((value) => value.trim().length > 0);
 const semantic = {
   observedRole: str,
   expectedRole: str,
@@ -27,6 +27,8 @@ const semantic = {
   observedValue: str,
 };
 const base = z.object({
+  status: z.enum(["new", "existing"]).optional(),
+  blocking: z.boolean().optional(),
   selector: str,
   property: str,
   token: str,
@@ -41,7 +43,7 @@ const base = z.object({
 const schema = z.object({
   themes: z
     .record(
-      str.trim().min(1),
+      str.refine((name) => name.trim() === name),
       z.record(
         str,
         z.object({
@@ -53,7 +55,28 @@ const schema = z.object({
     )
     .optional(),
   matched: z.number().int().nonnegative(),
-  diagnostics: z.array(z.object({ reason: str })),
+  diagnostics: z.array(
+    z.object({
+      reason: str,
+      fileName: str.optional(),
+      message: str.optional(),
+      location: z
+        .object({ fileName: str, line: z.number(), column: z.number() })
+        .optional(),
+      evidence: z
+        .object({
+          selector: str,
+          property: str,
+          location: z.object({
+            fileName: str,
+            line: z.number(),
+            column: z.number(),
+          }),
+        })
+        .optional(),
+      expectation: z.object({ selector: str, property: str }).optional(),
+    }),
+  ),
   findings: z.array(
     z.discriminatedUnion("ruleId", [
       base
@@ -181,10 +204,16 @@ function Explorer({ report }: { report: typeof sample }) {
   const groups = new Map<string, Item[]>();
   const counts: Record<string, number> = { All: 0, Visible: 0, Invisible: 0 };
   for (const f of report.findings) {
-    const { location, selector, ...values } = f;
+    const { location, selector, status, blocking, ...values } = f;
     const type = invisible(f) ? "Invisible" : "Visible";
     if (
-      ![...Object.values(values), selector, location.fileName]
+      ![
+        ...Object.values(values),
+        selector,
+        location.fileName,
+        status,
+        blocking ? "blocking" : "",
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase())
@@ -205,9 +234,18 @@ function Explorer({ report }: { report: typeof sample }) {
       {report.diagnostics.length > 0 && (
         <details>
           <summary>{report.diagnostics.length} unresolved checks</summary>
-          {report.diagnostics.map((d, i) => (
-            <div key={i}>{d.reason}</div>
-          ))}
+          {report.diagnostics.map((d, i) => {
+            const loc = d.location ?? d.evidence?.location;
+            const target = d.evidence ?? d.expectation;
+            return (
+              <p key={i}>
+                {loc
+                  ? [loc.fileName, loc.line, loc.column].join(":")
+                  : d.fileName}{" "}
+                {target?.selector} {target?.property} — {d.reason} {d.message}
+              </p>
+            );
+          })}
         </details>
       )}
       <div className="layout">
@@ -247,7 +285,14 @@ function Explorer({ report }: { report: typeof sample }) {
                 key={key}
                 className="row"
                 aria-pressed={list === active}
-                onClick={() => select(key)}
+                onClick={() => {
+                  select(key);
+                  if (window.matchMedia("(max-width: 850px)").matches) {
+                    const panel = document.getElementById("evidence");
+                    panel?.focus({ preventScroll: true });
+                    panel?.scrollIntoView();
+                  }
+                }}
               >
                 <span className="pair">
                   {color(v) ? (
@@ -279,7 +324,13 @@ function Explorer({ report }: { report: typeof sample }) {
           })}
           {!item && <p>No groups to display</p>}
         </section>
-        <section className="detail" aria-live="polite">
+        <section
+          id="evidence"
+          tabIndex={-1}
+          aria-label="Finding evidence"
+          className="detail"
+          aria-live="polite"
+        >
           {item ? (
             <>
               <div className="between">
@@ -335,13 +386,19 @@ function Explorer({ report }: { report: typeof sample }) {
                 <MapPin size={18} />
                 Source locations <small>{active.length}</small>
               </h3>
-              {active.map(({ location: l, selector }, i) => (
+              {active.map(({ location: l, selector, status, blocking }, i) => (
                 <div className="file" key={i}>
                   <FileCode2 size={17} />
                   <code>
                     {l.fileName}:{l.line}:{l.column}
                   </code>
                   <span>{selector}</span>
+                  {status && (
+                    <small>
+                      {status}
+                      {blocking ? " · blocking" : ""}
+                    </small>
+                  )}
                 </div>
               ))}
             </>
@@ -372,6 +429,7 @@ function Explorer({ report }: { report: typeof sample }) {
   );
 }
 function App() {
+  const [revision, reset] = useState(0);
   const [data, set] = useState({ name: "Sample report", report: sample }),
     [error, fail] = useState(false);
   return (
@@ -405,6 +463,7 @@ function App() {
                   name: file.name,
                   report: schema.parse(JSON.parse(await file.text())),
                 });
+                reset((n) => n + 1);
                 fail(false);
               } catch {
                 fail(true);
@@ -424,6 +483,7 @@ function App() {
             <button
               onClick={() => {
                 set({ name: "Sample report", report: sample });
+                reset((n) => n + 1);
                 fail(false);
               }}
             >
@@ -436,10 +496,7 @@ function App() {
             Could not read this file. Select an Intentline JSON report.
           </p>
         )}
-        <Explorer
-          key={data.name + String(data.report === sample)}
-          report={data.report}
-        />
+        <Explorer key={revision} report={data.report} />
       </main>
     </>
   );

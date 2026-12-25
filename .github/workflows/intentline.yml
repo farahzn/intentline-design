@@ -2,7 +2,7 @@ name: Intentline
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, feature/pass-08-mvp-hardening]
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build -w packages/engine
-      - run: npm run drift
-      - run: npm test
+      - run: npm run check

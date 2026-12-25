@@ -78,3 +78,32 @@ test("reject missing files, bad policies and invalid baselines", (t) => {
   config.files = { "missing.css": config.files["ui.css"] };
   run(2);
 });
+
+test("reject file keys that would overwrite expectations after trimming", (t) => {
+  const { config, run } = fixture(t);
+  config.files[" ui.css"] = config.files["ui.css"];
+  run(2);
+});
+
+test("conflicts and unsupported CSS take priority over enforcement", (t) => {
+  const { config, run, css } = fixture(t);
+  css(".title{color:rgb(0 0 0)}");
+  assert.equal(run(2).diagnostics[0].reason, "unsupported-value");
+  config.files["ui.css"].push({
+    selector: ".title",
+    property: "color",
+    token: "--edge",
+  });
+  assert.equal(run(2).diagnostics[0].reason, "conflicting-expectations");
+});
+
+test("a modified baseline cannot match a different value and rejects extra fields", (t) => {
+  const { run, write } = fixture(t);
+  const snapshot = run(0, "--snapshot");
+  snapshot.entries[0].observed = "#333";
+  write("base.json", JSON.stringify(snapshot));
+  assert.equal(run(1).summary.unused, 1);
+  snapshot.entries[0].blocking = false;
+  write("base.json", JSON.stringify(snapshot));
+  run(2);
+});
