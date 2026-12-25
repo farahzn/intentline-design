@@ -5,6 +5,7 @@
   "exports": {
     ".": "./dist/index.js",
     "./confidence": "./dist/confidence.js",
+    "./review": "./dist/review.js",
     "./preview": "./dist/preview.js"
   },
   "scripts": {

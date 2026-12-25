@@ -1,5 +1,15 @@
 # Intentline MVP readiness audit
 
+## Pass 11 decision — NO-GO for a limited public MVP
+
+Continue trusted local trials. [External validation](REAL_WORLD_VALIDATION.md) measures structural grouping and three controlled probes. Earlier decisions remain historical.
+
+- **Purpose.** 166 fewer top-level rows and visible source evidence make triage possible. No measured human time savings or independent assessment of grouping usefulness.
+- **Functionality.** All 471 occurrences survived. Two direct candidate probes surfaced the expected token. One derived relationship was missed. A reviewed draft passed matching CSS and blocked a changed value. Enforcement still requires explicit expectations.
+- **Perfection.** Keyboard disclosure, export, focus recovery and malformed import recovery passed in Chromium. Notes depend on manual export. Screen-reader and physical-device trials, independent semantic review, protected team governance verification and timed usability testing remain open.
+
+Before public use, validate candidate quality and false merges with maintainers, test whether users understand proposal scope and ambiguous matches, and close the outstanding release checks below.
+
 ## Pass 10 decision — NO-GO for a limited public MVP
 
 Internal discovery trials can proceed. [Coverage results](DETECTION_COVERAGE.md) supersede earlier measurements for this pass. Earlier sections are historical.

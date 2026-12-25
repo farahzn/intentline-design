@@ -444,3 +444,64 @@ details {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+.review .actions,
+.review .between {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+.review label {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.review select {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 6px;
+  border-radius: 6px;
+}
+.review button {
+  min-height: 36px;
+}
+.review button:disabled {
+  color: var(--gray);
+  cursor: not-allowed;
+}
+.review summary {
+  cursor: pointer;
+  padding: 12px 4px;
+  line-height: 1.55;
+}
+.review .pattern {
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.review .pattern[open] {
+  background: #faf9ff;
+  padding: 0 10px 12px;
+}
+.review .file {
+  display: block;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+}
+.review .candidate {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 10px;
+}
+.review .occurrence {
+  min-width: 0;
+  margin: 6px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: white;
+}
+.review legend {
+  max-width: 100%;
+}

@@ -1,3 +1,4 @@
+import { DiscoveryList } from "./Review";
 import { assessResolution } from "@intentline/engine/confidence";
 import { type Themes } from "@intentline/engine/preview";
 import { useState } from "react";
@@ -468,7 +469,16 @@ const discoverySchema = z.object({
     declarations: count,
   }),
   files: z.array(z.object({ fileName: str })),
-  tokens: z.array(z.object({ name: str })),
+  tokens: z.array(
+    z.object({
+      name: str,
+      value: z.string().optional(),
+      reason: str.optional(),
+      kind: z.enum(["color", "length"]).optional(),
+      role: str.optional(),
+      settings: z.record(str, str).optional(),
+    }),
+  ),
   diagnostics: z.array(z.object({ fileName: str, reason: str })),
   observations: z.array(
     z.object({
@@ -477,75 +487,14 @@ const discoverySchema = z.object({
       selector: str,
       property: str,
       value: z.string(),
-      candidates: z.array(str),
+      candidates: z.array(str).max(12),
+      context: z.array(str).optional(),
+      expectedRole: str.optional(),
       location: base.shape.location,
     }),
   ),
 });
-type Discovery = z.infer<typeof discoverySchema>;
-function DiscoveryList({ report }: { report: Discovery }) {
-  const [query, search] = useState("");
-  const items = report.observations.filter((o) =>
-    [
-      o.reason,
-      o.selector,
-      o.property,
-      o.value,
-      o.location.fileName,
-      ...o.candidates,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  return (
-    <section className="detail">
-      <h2>Discovery observations</h2>
-      <p>
-        Advisory only. Equal values do not establish intent. No enforcement
-        policy was applied.
-      </p>
-      <p>
-        {report.summary.analyzed} of {report.summary.eligible} eligible
-        declarations analyzed · {report.summary.unsupported} unresolved ·{" "}
-        {report.tokens.length} token names
-      </p>
-      {report.diagnostics.map((d, i) => (
-        <p key={i}>
-          {d.fileName} · {d.reason}
-        </p>
-      ))}
-      <label>
-        <Search size={18} />
-        <input
-          aria-label="Search observations"
-          type="search"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-          placeholder="Search observations"
-        />
-      </label>
-      <p role="status">{items.length} observations</p>
-      {items.map((o, i) => (
-        <div className="file" key={i}>
-          <strong>
-            {o.level === "potential" ? "Potential" : "Information"}
-          </strong>
-          {o.reason}{" "}
-          <code>
-            {o.selector} · {o.property}: {o.value}
-          </code>
-          <code>
-            {o.location.fileName}:{o.location.line}:{o.location.column}
-          </code>
-          {o.candidates.length > 0 && (
-            <div>Value candidates · {o.candidates.join(", ")}</div>
-          )}
-        </div>
-      ))}
-    </section>
-  );
-}
+export type Discovery = z.infer<typeof discoverySchema>;
 function App() {
   const [revision, reset] = useState(0);
   const [data, set] = useState<{

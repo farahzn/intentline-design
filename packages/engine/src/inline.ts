@@ -3,6 +3,7 @@ import type { Location } from "./contracts.js";
 import { parseTypeScript } from "./parsers.js";
 
 export interface Usage {
+  context?: string[];
   location: Location;
   selector: string;
   property: string;

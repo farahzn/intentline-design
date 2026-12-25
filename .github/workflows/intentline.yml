@@ -2,7 +2,7 @@ name: Intentline
 on:
   pull_request:
   push:
-    branches: [main, feature/pass-10-discovery-engine]
+    branches: [main, feature/pass-10-discovery-engine, feature/pass-11-discovery-intelligence]
 permissions:
   contents: read
 jobs:

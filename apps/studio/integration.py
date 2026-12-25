@@ -140,3 +140,56 @@ def discovery(page):
     page.get_by_role("searchbox", name="Search observations").fill("gap")
     expect(page.locator(".file")).to_have_count(1)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    search = page.get_by_role("searchbox", name="Search observations")
+    search.fill("--ink")
+    summary = page.locator(".pattern > summary").first
+    summary.press("Enter")
+    source = page.locator(".file > summary").first
+    source.press("Enter")
+    expect(page.get_by_role("button", name="Record exception")).to_be_disabled()
+    page.get_by_role("button", name="Flag for review").press("Space")
+    expect(source).to_contain_text("review")
+    page.get_by_label("Rationale").fill("Test fixture requires an explicit color")
+    page.get_by_role("button", name="Record exception").click()
+    expect(source).to_contain_text("exception")
+    page.get_by_role("combobox", name="Proposed token").select_option(label="--ink")
+    page.get_by_role("button", name="Propose expectation").click()
+    expect(source).to_contain_text("propose")
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Export review (1)").click()
+    proposal = json.loads(download.value.path().read_bytes())
+    assert proposal["mode"] == "advisory-review"
+    assert proposal["proposals"] == [{"fileName": "button.css", "expectation": {
+        "selector": ".label", "property": "color", "token": "--ink"}}]
+    page.get_by_role("combobox", name="View", exact=True).select_option("Occurrences")
+    expect(page.locator(".pattern")).to_have_count(1)
+    page.get_by_role("combobox", name="Priority").select_option("Later")
+    expect(page.locator(".pattern")).to_have_count(0)
+    page.get_by_role("button", name="Reset filters").click()
+    expect(page.locator(".pattern")).to_have_count(2)
+    with TemporaryDirectory() as work:
+        root = Path(work)
+        css = root / "button.css"
+        css.write_text(".label{color:#aabbcc}")
+        draft = {"tokens": {"--ink": {"kind": "color", "value": "#abc"}},
+                 "files": {"button.css": [proposal["proposals"][0]["expectation"]]}}
+        (root / "draft.json").write_text(json.dumps(draft))
+        args = ["node", cli.with_name("drift.mjs"), "--config", root / "draft.json", "--json"]
+        assert json.loads(subprocess.check_output(args))["matched"] == 1
+        css.write_text(".label{color:#aaa}")
+        assert subprocess.run(args, capture_output=True).returncode == 1
+    invalid = json.loads(payload)
+    invalid["tokens"][0]["settings"] = {"dark": 3}
+    page.locator("#load").set_input_files(
+        {"name": "bad.json", "mimeType": "application/json", "buffer": json.dumps(invalid).encode()}
+    )
+    expect(page.get_by_role("alert")).to_contain_text("previous report")
+    decision = page.get_by_role("combobox", name="Decision", exact=True)
+    decision.select_option("propose")
+    expect(page.locator(".pattern")).to_have_count(1)
+    page.locator(".pattern > summary").press("Enter")
+    source.press("Enter")
+    expect(source).to_be_focused()
+    page.get_by_role("button", name="Clear decision").press("Space")
+    expect(decision).to_be_focused()
+    expect(page.locator(".pattern")).to_have_count(0)

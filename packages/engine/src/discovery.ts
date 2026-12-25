@@ -44,7 +44,14 @@ export function discover(sources: readonly Source[]) {
           const parent = d.parent;
           if (parent?.type !== "rule") return;
           const { line, column } = d.source!.start!;
+          const context: string[] = [];
+          for (let node = d.parent?.parent; node; node = node.parent) {
+            if (node.type === "atrule")
+              context.unshift("@" + node.name + " " + node.params);
+            if (node.type === "rule") context.unshift(node.selector);
+          }
           const row = {
+            context,
             location: { fileName, line, column },
             selector: parent.selector,
             property: d.prop,
@@ -98,6 +105,7 @@ export function discover(sources: readonly Source[]) {
     return { name, location: row.location, ...resolved };
   });
   const observations: {
+    context?: string[];
     location: Usage["location"];
     selector: string;
     property: string;
@@ -120,6 +128,7 @@ export function discover(sources: readonly Source[]) {
         candidates: string[] = [],
       ) => {
         observations.push({
+          ...(u.context?.length ? { context: u.context } : {}),
           location: u.location,
           selector: u.selector,
           property: u.property,

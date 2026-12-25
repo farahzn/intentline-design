@@ -1,4 +1,30 @@
-# Pass 09 · External CSS validation
+# External CSS validation
+
+## Pass 11 · Review trial
+
+Used the same isolated Workspace revision (cc3d68c5f78206f63960cc164463859fffce7c6d), without policy or metadata enrichment. Run the [discovery command](REVIEW_WORKFLOW.md) on that checkout. Compare reviewPatterns(report) from @intentline/engine/review with the archived local Pass 10 JSON. No external files changed.
+
+| Measure | Observed |
+| --- | --- |
+| CSS files / declarations / eligible | 4 / 1,595 / 576 |
+| Analyzed / unresolved | 534 / 42 |
+| Observations / patterns | 471 / 305 |
+| Singletons / repeated / spanning files | 252 / 53 / 21 |
+| Largest pattern | 17 occurrences |
+| First / Next / Later | 0 / 93 / 212 |
+| Patterns with candidates / with a proposal option | 90 / 55 |
+| Candidate comparisons by pattern | 107 ambiguous exact, 92 partial |
+| Candidate comparisons by occurrence | 260 ambiguous exact, 104 partial |
+
+Flatten and sort all indices. They equal 0 through 470 once each. Removing only optional context reproduced every original observation with location. Within patterns there were zero disagreements on level, reason, context, property, raw value or candidate list. All 53 repeated patterns span selectors. Independent labels for false merges or unnecessary splits are unavailable. The legacy report produced 286 patterns. Context on 52 observations added 19 boundaries in aggregate.
+
+**Effort.** Grouping removes 166 top-level rows (35.2%). Searching literal-token-match showed 90 patterns for 164 occurrences. Inspecting a source requires opening two disclosures. Reviewing everything still requires up to 471 individual decisions. No timed human study was conducted.
+
+**Relevance.** Only upstream tests/design-system.spec.ts assertions (lines 37–48 and 88–101) informed labels. In separate in-memory CSS probes with the project's definitions, freeze title gap at 4px and badge gap at 6px, and model the editor card background as literal white. The title's control gap appeared among two candidates and the editor's card surface among three. The badge requires control gap plus 2px (6 to 26 as the control changes from 4 to 24). Neither of its two scalar candidates expressed that dependency. Thus both directly representable probes included the expected token, with one missed derived relationship. Alternative candidates remain unlabelled. These probes cannot establish precision on the unchanged project. Independent sign-off is pending.
+
+**Performance.** For the 109,934-byte report, median grouping took 1.97 ms over 21 in-process calls using performance.now(). In a local Chromium production build, time from file selection through expected counts and two animation frames was 316 ms at 1280px and 200 ms at 320px. Filtering took 117 and 100 ms respectively. These single browser samples include automation overhead. Both widths fit after keyboard expansion. Axe reported zero violations on these filtered expanded views. This does not establish conformance or a latency guarantee.
+
+## Pass 09 · Initial study
 
 **Limited evidence of additional value. Independent sign-off pending.** This was a local, isolated study of Recruiter Intelligence Workspace revision cc3d68c5f78206f63960cc164463859fffce7c6d. No application source, personal records or raw scan report is included. Only upstream assertions defined scored labels, per the review decision. The operator recorded labels and verified computed values before invoking Intentline. This is not a maintainer-reviewed benchmark.
 

@@ -1,5 +1,14 @@
 # Limited public MVP release checklist
 
+## Pass 11 review gates
+
+- [x] Reconcile occurrence indices and original evidence with Pass 10. Compare grouped and individual counts on the external report.
+- [x] Test incompatible candidates, conflicting proposals, required rationale and unchanged report input.
+- [x] Exercise keyboard disclosures, invalid metadata recovery and export through a temporary CLI draft. Local Chromium passed at 1280, 375 and 320 CSS pixels.
+- [ ] Verify hosted Chromium, Firefox and WebKit results for the exact release SHA.
+- [ ] Obtain independent labels for mixed-role groups and derived dependencies. Measure human review effort against the ungrouped view.
+- [ ] Test disclosure, filtering, decision changes and downloads with screen readers and physical devices. Validate team controls separately before any protected-governance claim.
+
 **Decision: NO-GO.** Internal evaluation with trusted local inputs can continue. A checked item records evidence for this audit only. Recheck the exact candidate before release.
 
 ## Pass 10 update

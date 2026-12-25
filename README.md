@@ -2,7 +2,9 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 10 — Discovery and detection reliability
+## Pass 11 — Discovery review
+
+Open a discovery report in Studio to [compare patterns and occurrences](docs/DISCOVERY_INTELLIGENCE.md). Flag a use, document an exception or [export an advisory proposal for CLI validation](docs/REVIEW_WORKFLOW.md). Export recorded decisions before reloading. Source files, enforcement and baselines remain unchanged.
 
 The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. Discovery inventories CSS and optional static TSX styles without a policy. Automatic remediation remains out of scope.
 
