@@ -12,13 +12,14 @@
   "scripts": {
     "build": "npm run build -w packages/engine && npm run build -w apps/studio",
     "typecheck": "tsc --noEmit && npm run build -w packages/engine && tsc -p apps/studio",
-    "test": "npm test -w @intentline/engine && node --test scripts/drift.test.mjs",
+    "test": "npm test -w @intentline/engine && node --test scripts/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run drift",
     "dev": "npm run build -w packages/engine && npm run dev -w apps/studio",
     "drift": "node scripts/drift.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "jsonc-parser": "^3.3.1",
     "typescript": "~5.9.3",
     "zod": "^4.6.7"
   }

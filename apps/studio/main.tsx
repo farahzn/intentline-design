@@ -19,6 +19,8 @@ import { z } from "zod";
 import raw from "./sample.json?raw";
 import "./style.css";
 
+const maxBytes = 1024 * 1024;
+const maxRows = 1000;
 const str = z.string().refine((value) => value.trim().length > 0);
 const semantic = {
   observedRole: str,
@@ -286,9 +288,23 @@ function Explorer({ report }: { report: typeof sample }) {
                 key={key}
                 className="row"
                 aria-pressed={list === active}
-                onClick={() => {
+                aria-controls="evidence"
+                aria-label={[
+                  f.token,
+                  f.property,
+                  invisible(f) ? "Invisible drift" : "Visible drift",
+                  f.observed,
+                  "to",
+                  f.expected,
+                  list.length,
+                  "occurrences",
+                ].join(" ")}
+                onClick={(event) => {
                   select(key);
-                  if (window.matchMedia("(max-width: 850px)").matches) {
+                  if (
+                    event.detail === 0 ||
+                    window.matchMedia("(max-width: 850px)").matches
+                  ) {
                     const panel = document.getElementById("evidence");
                     panel?.focus({ preventScroll: true });
                     panel?.scrollIntoView();
@@ -330,7 +346,12 @@ function Explorer({ report }: { report: typeof sample }) {
           tabIndex={-1}
           aria-label="Finding evidence"
           className="detail"
-          aria-live="polite"
+          onKeyDown={(event) => {
+            if (event.key === "Escape")
+              document
+                .querySelector<HTMLButtonElement>('.row[aria-pressed="true"]')
+                ?.focus();
+          }}
         >
           {item ? (
             <>
@@ -419,6 +440,9 @@ function Explorer({ report }: { report: typeof sample }) {
                 onClick={() => {
                   search("");
                   filter("All");
+                  document
+                    .querySelector<HTMLInputElement>('input[type="search"]')
+                    ?.focus();
                 }}
               >
                 Reset filters
@@ -433,7 +457,7 @@ function Explorer({ report }: { report: typeof sample }) {
 function App() {
   const [revision, reset] = useState(0);
   const [data, set] = useState({ name: "Sample report", report: sample }),
-    [error, fail] = useState(false);
+    [error, fail] = useState("");
   return (
     <>
       <header>
@@ -461,14 +485,26 @@ function App() {
               e.target.value = "";
               if (!file) return;
               try {
-                set({
-                  name: file.name,
-                  report: schema.parse(JSON.parse(await file.text())),
-                });
+                if (file.size > maxBytes)
+                  return fail(
+                    "Report exceeds 1 MiB. Split it by CSS file before importing.",
+                  );
+                const report = schema.parse(JSON.parse(await file.text()));
+                if (
+                  report.findings.length + report.diagnostics.length >
+                    maxRows ||
+                  Object.keys(report.themes ?? {}).length > 20
+                )
+                  return fail(
+                    "Limit reports to 1,000 findings and diagnostics combined and 20 themes. Split this report before importing.",
+                  );
+                set({ name: file.name, report });
                 reset((n) => n + 1);
-                fail(false);
+                fail("");
               } catch {
-                fail(true);
+                fail(
+                  "Could not read this file. Select an Intentline JSON report.",
+                );
               }
             }}
           />
@@ -476,7 +512,7 @@ function App() {
       </header>
       <main className="wrap">
         <h1>Inconsistency explorer</h1>
-        <div className="meta">
+        <div className="meta" role="status">
           <FileCode2 size={16} />
           {data.name} · {data.report.findings.length} findings across{" "}
           {new Set(data.report.findings.map((f) => f.location.fileName)).size}{" "}
@@ -485,19 +521,16 @@ function App() {
             <button
               onClick={() => {
                 set({ name: "Sample report", report: sample });
+                document.querySelector<HTMLButtonElement>(".import")?.focus();
                 reset((n) => n + 1);
-                fail(false);
+                fail("");
               }}
             >
               Restore sample
             </button>
           )}
         </div>
-        {error && (
-          <p role="alert">
-            Could not read this file. Select an Intentline JSON report.
-          </p>
-        )}
+        {error && <p role="alert">{error} The previous report remains open.</p>}
         <Explorer key={revision} report={data.report} />
       </main>
     </>

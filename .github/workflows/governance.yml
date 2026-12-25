@@ -1,0 +1,35 @@
+name: Governance
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  policy-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Require independent approval for policy changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          # After bootstrap, evaluate the copy already reviewed on the base.
+          if git cat-file -e "$BASE:scripts/governance.mjs"; then
+            git show "$BASE:scripts/governance.mjs" > "$RUNNER_TEMP/governance.mjs"
+            node "$RUNNER_TEMP/governance.mjs"
+          else
+            echo "::warning::First installation requires manual review of this workflow and checker"
+            node scripts/governance.mjs
+          fi

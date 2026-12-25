@@ -1,3 +1,4 @@
+import { visit } from "jsonc-parser";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -53,7 +54,27 @@ const baselineSchema = z.strictObject({
   version: z.literal(1),
   entries: z.array(entry),
 });
-const read = (path) => JSON.parse(readFileSync(path, "utf8"));
+function read(path) {
+  const source = readFileSync(path, "utf8");
+  const parsed = JSON.parse(source);
+  // Inspect decoded property names before schema validation loses duplicate keys.
+  const scopes = [];
+  visit(source, {
+    onObjectBegin() {
+      scopes.push(new Set());
+    },
+    onObjectProperty(name, offset) {
+      const current = scopes.at(-1);
+      if (current.has(name))
+        throw Error("Duplicate JSON key at offset " + offset);
+      current.add(name);
+    },
+    onObjectEnd() {
+      scopes.pop();
+    },
+  });
+  return parsed;
+}
 
 function run() {
   const { values } = parseArgs({

@@ -116,3 +116,31 @@ test("moving an accepted declaration between media contexts is new drift", (t) =
   css("@media screen{.title{color:#000}}");
   assert.deepEqual(run(1).findings[0].context, ["@media screen"]);
 });
+
+test("conflicting duplicate JSON keys fail closed before validation", (t) => {
+  const { write, run } = fixture(t);
+  write(
+    "base.json",
+    String.raw`{"version":1,"entries":[{}],"entr\u0069es":[]}`,
+  );
+  run(2);
+});
+
+test("conflicting definitions for one token reject the configuration", (t) => {
+  const path = join(
+    mkdtempSync(join(tmpdir(), "intentline-config-")),
+    "duplicate.json",
+  );
+  t.after(() => rmSync(join(path, ".."), { recursive: true, force: true }));
+  writeFileSync(
+    path,
+    '{"tokens":{"ink":{"kind":"color","value":"#fff"},"ink":{"kind":"color","value":"#000"}}}',
+  );
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("drift.mjs", import.meta.url)), "--config", path],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Duplicate JSON key/);
+});

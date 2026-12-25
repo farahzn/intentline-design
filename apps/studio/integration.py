@@ -74,3 +74,52 @@ def exercise(page, data, diagnostic, mobile):
     page.locator("summary").press("Enter")
     expect(page.locator("details")).to_contain_text("card.css:1:")
     expect(page.locator("details")).to_contain_text("unknown-reference")
+    load(b" " * (1024 * 1024 + 1))
+    expect(page.get_by_role("alert")).to_contain_text("1 MiB")
+    load(json.dumps({"findings": [], "matched": 0, "diagnostics": [{"reason": "missing-token"}]*1001}).encode())
+    expect(page.get_by_role("alert")).to_contain_text("1,000")
+    expect(page.locator("details")).to_contain_text("unknown-reference")
+    page.get_by_role("button", name="Restore sample").press("Enter")
+    expect(page.locator(".import")).to_be_focused()
+
+
+def keyboard(page):
+    # WebKit's default Tab preference excludes buttons. Explicit focus still
+    # exercises activation there, while Chromium checks sequential navigation.
+    action = page.get_by_role("button", name="Import report")
+    action.focus()
+    # Intercept native dialog activation. Real file contents are imported above.
+    page.locator("#load").evaluate("""input => input.addEventListener("click", event => {
+        event.preventDefault()
+        input.dataset.activated = "yes"
+    }, {once: true})""")
+    page.keyboard.press("Enter")
+    expect(page.locator("#load")).to_have_attribute("data-activated", "yes")
+    search = page.get_by_role("searchbox", name="Search findings")
+    search.focus()
+    page.keyboard.type("missing-query")
+    page.get_by_role("button", name="Reset filters").press("Enter")
+    expect(search).to_be_focused()
+    tabs = page.locator("nav button")
+    sequential = page.context.browser.browser_type.name == "chromium"
+    for index in range(3):
+        tab = tabs.nth(index)
+        if sequential:
+            page.keyboard.press("Tab")
+            expect(tab).to_be_focused()
+        else:
+            tab.focus()
+        page.keyboard.press("Space")
+        expect(tab).to_have_attribute("aria-pressed", "true")
+    row = page.locator(".row").first
+    if sequential:
+        page.keyboard.press("Tab")
+        expect(row).to_be_focused()
+    expect(row).to_have_accessible_name("--text-muted color Invisible drift var(--border-strong) to #667085 2 occurrences")
+    row.press("Enter")
+    expect(page.get_by_role("region", name="Finding evidence")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(row).to_be_focused()
+    row.press("Shift+Tab")
+    if sequential:
+        expect(tabs.last).to_be_focused()
