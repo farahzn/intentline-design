@@ -1,4 +1,4 @@
-"""Run after npm run build with Python Playwright and Chromium installed."""
+"""Run after npm run build with Playwright and the selected browser installed."""
 from integration import exercise, reports
 from os import getenv
 from functools import partial
@@ -12,10 +12,18 @@ from playwright.sync_api import sync_playwright, expect
 handler = partial(SimpleHTTPRequestHandler, directory=Path(__file__).parent / "dist")
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = (pw.firefox.launch() if getenv("FIREFOX") else pw.chromium.launch(executable_path=which("chromium")))
+    engine = getenv("STUDIO_BROWSER", "chromium")
+    if engine not in ("chromium", "firefox", "webkit"):
+        raise ValueError("Unsupported STUDIO_BROWSER")
+    executable = which("chromium") if engine == "chromium" else None
+    browser = getattr(pw, engine).launch(executable_path=executable, timeout=15000)
     cli_report, diagnostic = reports()
     for width in (1280, 375, 320):
-        page = browser.new_page(has_touch=width < 800, is_mobile=width < 800 and not getenv("FIREFOX"), viewport={"width": width, "height": 900})
+        page = browser.new_page(
+            has_touch=width < 800,
+            is_mobile=width < 800 and engine != "firefox",
+            viewport={"width": width, "height": 900},
+        )
         page.goto(f"http://127.0.0.1:{server.server_port}")
         expect(page.locator(".row")).to_have_count(6)
         expect(page.locator(".file")).to_have_count(3)
