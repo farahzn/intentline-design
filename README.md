@@ -2,9 +2,9 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 07 — Automated Drift Prevention
+## Pass 10 — Discovery and detection reliability
 
-The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. File discovery and remediation remain out of scope.
+The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. Discovery inventories CSS and optional static TSX styles without a policy. Automatic remediation remains out of scope.
 
 Use Node.js 22.14+ and npm 10+ at the repository root.
 
@@ -19,6 +19,19 @@ npm run check
 - `npm run check` runs typechecking, engine and CLI tests, both builds and the configured drift check.
 
 See [product scope and milestones](docs/roadmap.md) and [architecture, decisions and limits](docs/architecture.md).
+
+## Explore a project without configuring selectors
+
+After building, run these commands from the Intentline root. Replace the project path with a trusted local directory.
+
+```sh
+npm run --silent discover -- --root ../project --json > /tmp/intentline-discovery.json
+npm run dev
+```
+
+Open Studio and import the JSON. Review equal-value candidates and unresolved references. Discovery is advisory and never modifies a baseline. To enforce a specific expectation, use the drift command below. Add optional named settings to check whether a literal stops following a token when its value changes.
+
+See [discovery and propagation](docs/DISCOVERY_ENGINE.md) and [coverage measurements](docs/DETECTION_COVERAGE.md). Keep reports private because they contain source metadata and values.
 
 ## Check a CSS string
 

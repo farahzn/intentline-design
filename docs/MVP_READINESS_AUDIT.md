@@ -1,5 +1,17 @@
 # Intentline MVP readiness audit
 
+## Pass 10 decision — NO-GO for a limited public MVP
+
+Internal discovery trials can proceed. [Coverage results](DETECTION_COVERAGE.md) supersede earlier measurements for this pass. Earlier sections are historical.
+
+| Luri principle | Decision evidence |
+| --- | --- |
+| Purpose | No-policy discovery surfaced 164 potential value matches across four CSS files. This provides a review queue. Whether the suggestions fit design intent has not been independently judged. |
+| Functionality | Static analysis covered 120 of the original 349 occurrences. Explicit checks passed all four original setting comparisons and caught three controlled edits. The narrow TSX trial added no successfully analyzed values. |
+| Perfection | Studio separates searchable advisory observations from enforcement evidence. Actual report checks at 320px and 1280px passed. Screen-reader and device testing remain pending. |
+
+High priority remains governance activation and independent adjudication. Medium priority includes unsupported values, ambiguous definitions, manual review of equal-value candidates and report-size limits. The scanner cannot certify the rendered cascade or complete project compliance.
+
 ## Pass 09 decision — NO-GO for a limited public MVP
 
 Internal trials can continue. [External validation](REAL_WORLD_VALIDATION.md) established a narrow, useful result. [Governance](BASELINE_GOVERNANCE.md) and [report limits](PERFORMANCE_LIMITS.md) describe what is protected and what remains open.

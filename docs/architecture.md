@@ -74,3 +74,11 @@ Confidence describes the supplied evidence only. The engine cannot detect omitte
 The Node CLI validates configuration with Zod, reads CSS relative to the config and calls the same engine as the sample generator. It never writes source or baselines. JSON output can include theme mappings. Confidence remains advisory.
 
 Version 1 baselines store one entry per occurrence. Each scan consumes matching entries once using file path, selector, property, rule, token and value evidence including available roles. Coordinates are excluded to tolerate line movement. Enclosing rules and at-rules now contribute to occurrence identity. Older baselines for nested declarations require review because they omit this context. Renames and changes to raw value spelling can count as new drift. Unused allowances can also reflect reduced coverage. Review them before accepting a snapshot.
+
+## Pass 10 — Separate observation and enforcement paths
+
+The Node discovery CLI owns bounded directory traversal. The pure engine takes source strings, indexes CSS definitions across the supplied files, then resolves uses independently of file order. It retains unresolved evidence and matches normalized values with no semantic inference. TSX uses TypeScript syntax diagnostics and direct JSX object fields only. See [discovery decisions](DISCOVERY_ENGINE.md).
+
+The enforcement CLI still defaults to the base dictionary. Each explicitly supplied setting is an additional independent run of the same expectations. Setting labels are preserved in JSON and baseline entries. A shared restricted arithmetic helper supports length comparison in discovery, enforcement and preview. Confidence treats a calculated mismatch as requiring review.
+
+Studio validates discovery separately and searches its observations. Only enforcement data reaches the existing evidence, theme and confidence components. Older reports without a mode remain on the enforcement path. The row cap includes discovery observations and diagnostics.

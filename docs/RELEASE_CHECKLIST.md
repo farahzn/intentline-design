@@ -2,6 +2,14 @@
 
 **Decision: NO-GO.** Internal evaluation with trusted local inputs can continue. A checked item records evidence for this audit only. Recheck the exact candidate before release.
 
+## Pass 10 update
+
+- [x] Compare discovery against the same external revision and separate static coverage from enforcement labels. See [measurements](DETECTION_COVERAGE.md).
+- [x] Exercise clean and mutated cases across both upstream settings. Confirm setting-specific baselines, diagnostics, opt-in TSX and unchanged enforcement defaults.
+- [x] Import discovery and legacy enforcement reports. Verify discovery offers no automated recommendation, preview or enforcement outcome.
+- [ ] Obtain independent labels for candidate relevance and larger enforcement coverage. Exercise production theme mappings and representative TSX style objects.
+- [ ] Retain Pass 09 governance, physical-device and assistive-technology gates.
+
 ## Pass 09 update
 
 - [x] Run a pinned external CSS study against upstream assertions. Record exclusions, unsupported expressions, injected outcomes and the existing validator comparison in [validation](REAL_WORLD_VALIDATION.md).
@@ -29,6 +37,6 @@
 
 ## Integration and rollback
 
-Use one reviewed comparison of the cumulative Pass 09 tip against main. Earlier tips are ancestors. Avoid merging each branch individually. Require the drift check, keep original history and obtain explicit merge approval. No merge, branch protection change, publishing or deployment was performed during this audit.
+Use one reviewed comparison of the cumulative Pass 10 tip against main. Earlier tips are ancestors. Avoid merging each branch individually. Require the drift check, keep original history and obtain explicit merge approval. No merge, branch protection change, publishing or deployment was performed during this audit.
 
 If a later release fails, stop promotion. Reproduce against the last reviewed SHA, revert the offending change through a reviewed commit and repeat the same checks. Restore policy and baseline together when necessary. Never regenerate a baseline merely to make CI pass.
