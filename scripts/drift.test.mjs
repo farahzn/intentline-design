@@ -144,3 +144,56 @@ test("conflicting definitions for one token reject the configuration", (t) => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /Duplicate JSON key/);
 });
+
+test("settings expose frozen literals with independent baseline allowances", (t) => {
+  const { config, css, run, write } = fixture(t);
+  config.tokens["--text"] = { kind: "length", value: "4px", role: "spacing" };
+  config.files["ui.css"][0].property = "gap";
+  config.settings = {
+    wide: { "--text": { kind: "length", value: "24px", role: "spacing" } },
+  };
+  css(".title{gap:4px}");
+  const result = run(1);
+  assert.equal(result.mode, "enforcement");
+  assert.equal(result.matched, 1);
+  assert.equal(result.findings[0].setting, "wide");
+  write("base.json", JSON.stringify(run(0, "--snapshot")));
+  assert.equal(run(0).summary.existing, 1);
+  config.settings.large = config.settings.wide;
+  assert.equal(run(1).summary.added, 1);
+  css(".title{gap:var(--text)}");
+  assert.equal(run(0).matched, 3);
+});
+
+test("discovery is independent of policies, accepts glob filters and skips generated files", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "discover-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = "a.css";
+  writeFileSync(join(dir, file), ".x{color:#abc}");
+  writeFileSync(join(dir, "b.css"), ".x{color:#fff}");
+  writeFileSync(join(dir, ".hidden.css"), "broken{");
+  writeFileSync(join(dir, "ui.tsx"), "<div style={{gap:4}}/>");
+  const run = (...args) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("discover.mjs", import.meta.url)),
+        "--root",
+        dir,
+        "--json",
+        ...args,
+      ],
+      { encoding: "utf8" },
+    );
+  const result = run("--exclude", "b.css");
+  assert.equal(result.status, 0);
+  assert.deepEqual(
+    JSON.parse(result.stdout).files.map((f) => f.fileName),
+    [file],
+  );
+  assert.equal(
+    JSON.parse(run("--include", "**/*.tsx").stdout).summary.analyzed,
+    1,
+  );
+  assert.equal(run("--include", "**/*.scss").status, 2);
+});

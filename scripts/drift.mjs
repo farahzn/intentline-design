@@ -19,6 +19,7 @@ const tokens = z.record(
 );
 const mode = z.enum(["new", "all", "report"]).default("new");
 const configSchema = z.strictObject({
+  settings: z.record(text, tokens).optional(),
   tokens,
   themes: z.record(text, tokens).optional(),
   files: z
@@ -38,6 +39,7 @@ const configSchema = z.strictObject({
     .prefault({}),
 });
 const entry = z.strictObject({
+  setting: text.optional(),
   context: z.array(z.string()).optional(),
   fileName: text,
   ruleId: z.enum(["visible-drift", "invisible-drift"]),
@@ -100,15 +102,19 @@ function run() {
   let matched = 0;
   for (const [fileName, expectations] of Object.entries(config.files)) {
     const source = readFileSync(relative(fileName), "utf8");
-    const result = analyzeCss({
-      fileName,
-      source,
-      expectations,
-      tokens: config.tokens,
-    });
-    findings.push(...result.findings);
-    diagnostics.push(...result.diagnostics.map((d) => ({ ...d, fileName })));
-    matched += result.matched;
+    function evaluate(tokens, setting) {
+      const result = analyzeCss({ fileName, source, expectations, tokens });
+      const label = setting ? { setting } : {};
+      findings.push(...result.findings.map((f) => ({ ...f, ...label })));
+      diagnostics.push(
+        ...result.diagnostics.map((d) => ({ ...d, fileName, ...label })),
+      );
+      matched += result.matched;
+    }
+    evaluate(config.tokens);
+    for (const [name, overrides] of Object.entries(config.settings ?? {})) {
+      evaluate({ ...config.tokens, ...overrides }, name);
+    }
   }
   // Coordinates move as lines are inserted. Keep one allowance per occurrence.
   const entries = findings.map(
@@ -158,6 +164,7 @@ function run() {
     console.log(
       JSON.stringify(
         {
+          mode: "enforcement",
           findings: results,
           diagnostics,
           matched,
@@ -172,6 +179,7 @@ function run() {
     for (const {
       location: l,
       status,
+      setting,
       ruleId,
       selector,
       property,
@@ -182,6 +190,7 @@ function run() {
       console.log(
         l.fileName + ":" + l.line + ":" + l.column,
         status,
+        setting ?? "default",
         ruleId,
         selector,
         property,

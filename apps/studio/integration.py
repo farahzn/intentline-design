@@ -124,3 +124,19 @@ def keyboard(page):
     row.press("Shift+Tab")
     if sequential:
         expect(tabs.last).to_be_focused()
+
+
+def discovery(page):
+    cli = Path(__file__).resolve().parents[2] / "scripts/discover.mjs"
+    with TemporaryDirectory() as work:
+        (Path(work) / "button.css").write_text(":root{--ink:#abc}.label{color:#aabbcc;gap:7px}")
+        payload = subprocess.check_output(["node", cli, "--root", work, "--json"])
+    page.locator("#load").set_input_files(
+        {"name": "discovery.json", "mimeType": "application/json", "buffer": payload}
+    )
+    expect(page.get_by_role("heading", name="Discovery observations")).to_be_visible()
+    expect(page.locator(".detail")).to_contain_text("Value candidates · --ink")
+    expect(page.locator(".confidence")).to_have_count(0)
+    page.get_by_role("searchbox", name="Search observations").fill("gap")
+    expect(page.locator(".file")).to_have_count(1)
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")

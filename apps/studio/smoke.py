@@ -1,5 +1,5 @@
 """Run after npm run build with Playwright and the selected browser installed."""
-from integration import exercise, reports, keyboard
+from integration import exercise, reports, keyboard, discovery
 from os import getenv
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -61,6 +61,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         expect(page.locator(".row")).to_have_count(6)
         exercise(page, cli_report, diagnostic, width < 800)
         keyboard(page)
+        discovery(page)
         page.close()
         print(f"Passed at {width}px")
     browser.close()

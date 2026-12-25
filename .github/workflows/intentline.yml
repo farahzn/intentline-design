@@ -2,7 +2,7 @@ name: Intentline
 on:
   pull_request:
   push:
-    branches: [main, feature/pass-09-real-world-validation]
+    branches: [main, feature/pass-10-discovery-engine]
 permissions:
   contents: read
 jobs:

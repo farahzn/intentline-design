@@ -19,7 +19,7 @@ export function assessResolution(finding: Finding, themes: Themes = {}) {
     finding.observed.trim(),
   )?.[1];
   const kind = scanKind(finding.expected);
-  const actual = normalize(kind, semantic?.observedValue ?? finding.observed);
+  const actual = normalize(kind, finding.observedValue ?? finding.observed);
   const expected = normalize(kind, finding.expected);
   const invisible = finding.ruleId === "invisible-drift";
 
@@ -63,7 +63,11 @@ export function assessResolution(finding: Finding, themes: Themes = {}) {
       );
     }
   } else {
-    review.push("A literal value provides no token role to verify.");
+    review.push(
+      /^calc\(/i.test(finding.observed)
+        ? "A calculation requires review of token propagation."
+        : "A literal value provides no token role to verify.",
+    );
   }
 
   if (!rows.length) blockers.push("No themes supplied.");

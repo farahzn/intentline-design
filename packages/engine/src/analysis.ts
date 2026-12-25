@@ -1,3 +1,4 @@
+import { calculate } from "./calculation.js";
 import { CssSyntaxError, type Declaration } from "postcss";
 import type {
   CssAnalysis,
@@ -49,9 +50,18 @@ function compare(
     };
   }
 
+  const calculated =
+    expected.kind === "length"
+      ? calculate(evidence.observed, (id) => {
+          const token = Object.hasOwn(input.tokens, id)
+            ? input.tokens[id]
+            : undefined;
+          return token?.kind === "length" ? token.value : undefined;
+        })
+      : undefined;
   const actual = normalize(
     expected.kind,
-    semantic?.observedValue ?? evidence.observed,
+    semantic?.observedValue ?? calculated ?? evidence.observed,
   );
   const target = normalize(expected.kind, evidence.expected);
   if (!actual || !target) {
@@ -62,6 +72,7 @@ function compare(
     report.findings.push({
       ruleId: "visible-drift",
       ...(semantic ?? evidence),
+      ...(calculated ? { observedValue: calculated } : {}),
     });
   } else if (semantic && semantic.observedRole !== semantic.expectedRole) {
     report.findings.push({

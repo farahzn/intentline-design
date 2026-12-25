@@ -29,6 +29,7 @@ const semantic = {
   observedValue: str,
 };
 const base = z.object({
+  setting: str.optional(),
   context: z.array(str).optional(),
   status: z.enum(["new", "existing"]).optional(),
   blocking: z.boolean().optional(),
@@ -44,6 +45,7 @@ const base = z.object({
   }),
 });
 const schema = z.object({
+  mode: z.literal("enforcement").optional(),
   themes: z
     .record(
       str.refine((name) => name.trim() === name),
@@ -61,6 +63,7 @@ const schema = z.object({
   diagnostics: z.array(
     z.object({
       reason: str,
+      setting: str.optional(),
       fileName: str.optional(),
       message: str.optional(),
       location: z
@@ -245,7 +248,8 @@ function Explorer({ report }: { report: typeof sample }) {
                 {loc
                   ? [loc.fileName, loc.line, loc.column].join(":")
                   : d.fileName}{" "}
-                {target?.selector} {target?.property} — {d.reason} {d.message}
+                {d.setting} {target?.selector} {target?.property} — {d.reason}{" "}
+                {d.message}
               </p>
             );
           })}
@@ -356,6 +360,7 @@ function Explorer({ report }: { report: typeof sample }) {
                 <code>{item.property}</code>
               </div>
               <h2>{item.token}</h2>
+              {item.setting && <p>Setting · {item.setting}</p>}
               <p>
                 {invisible(item)
                   ? "The values match, but the token roles differ."
@@ -377,7 +382,10 @@ function Explorer({ report }: { report: typeof sample }) {
                         <code>
                           {i
                             ? item.token
-                            : (item.observedToken ?? "Literal value")}
+                            : (item.observedToken ??
+                              (item.observed.startsWith("calc(")
+                                ? "Calculated value"
+                                : "Literal value"))}
                         </code>
                         {(i ? item.expectedRole : item.observedRole) && (
                           <div>
@@ -450,9 +458,100 @@ function Explorer({ report }: { report: typeof sample }) {
     </>
   );
 }
+const count = z.number().int().nonnegative();
+const discoverySchema = z.object({
+  mode: z.literal("discovery"),
+  summary: z.object({
+    eligible: count,
+    analyzed: count,
+    unsupported: count,
+    declarations: count,
+  }),
+  files: z.array(z.object({ fileName: str })),
+  tokens: z.array(z.object({ name: str })),
+  diagnostics: z.array(z.object({ fileName: str, reason: str })),
+  observations: z.array(
+    z.object({
+      level: z.enum(["potential", "info"]),
+      reason: str,
+      selector: str,
+      property: str,
+      value: z.string(),
+      candidates: z.array(str),
+      location: base.shape.location,
+    }),
+  ),
+});
+type Discovery = z.infer<typeof discoverySchema>;
+function DiscoveryList({ report }: { report: Discovery }) {
+  const [query, search] = useState("");
+  const items = report.observations.filter((o) =>
+    [
+      o.reason,
+      o.selector,
+      o.property,
+      o.value,
+      o.location.fileName,
+      ...o.candidates,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <section className="detail">
+      <h2>Discovery observations</h2>
+      <p>
+        Advisory only. Equal values do not establish intent. No enforcement
+        policy was applied.
+      </p>
+      <p>
+        {report.summary.analyzed} of {report.summary.eligible} eligible
+        declarations analyzed · {report.summary.unsupported} unresolved ·{" "}
+        {report.tokens.length} token names
+      </p>
+      {report.diagnostics.map((d, i) => (
+        <p key={i}>
+          {d.fileName} · {d.reason}
+        </p>
+      ))}
+      <label>
+        <Search size={18} />
+        <input
+          aria-label="Search observations"
+          type="search"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder="Search observations"
+        />
+      </label>
+      <p role="status">{items.length} observations</p>
+      {items.map((o, i) => (
+        <div className="file" key={i}>
+          <strong>
+            {o.level === "potential" ? "Potential" : "Information"}
+          </strong>
+          {o.reason}{" "}
+          <code>
+            {o.selector} · {o.property}: {o.value}
+          </code>
+          <code>
+            {o.location.fileName}:{o.location.line}:{o.location.column}
+          </code>
+          {o.candidates.length > 0 && (
+            <div>Value candidates · {o.candidates.join(", ")}</div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
 function App() {
   const [revision, reset] = useState(0);
-  const [data, set] = useState({ name: "Sample report", report: sample }),
+  const [data, set] = useState<{
+      name: string;
+      report: typeof sample | Discovery;
+    }>({ name: "Sample report", report: sample }),
     [error, fail] = useState("");
   return (
     <>
@@ -485,14 +584,22 @@ function App() {
                   return fail(
                     "Report exceeds 1 MiB. Split it by CSS file before importing.",
                   );
-                const report = schema.parse(JSON.parse(await file.text()));
+                const json = JSON.parse(await file.text());
+                const report =
+                  json?.mode === "discovery"
+                    ? discoverySchema.parse(json)
+                    : schema.parse(json);
+                const discovery = report.mode === "discovery";
                 if (
-                  report.findings.length + report.diagnostics.length >
+                  (discovery
+                    ? report.observations.length
+                    : report.findings.length) +
+                    report.diagnostics.length >
                     maxRows ||
-                  Object.keys(report.themes ?? {}).length > 20
+                  (!discovery && Object.keys(report.themes ?? {}).length > 20)
                 )
                   return fail(
-                    "Limit reports to 1,000 findings and diagnostics combined and 20 themes. Split this report before importing.",
+                    "Limit reports to 1,000 findings or observations and diagnostics combined and 20 themes. Split this report before importing.",
                   );
                 set({ name: file.name, report });
                 reset((n) => n + 1);
@@ -510,9 +617,19 @@ function App() {
         <h1>Inconsistency explorer</h1>
         <div className="meta" role="status">
           <FileCode2 size={16} />
-          {data.name} · {data.report.findings.length} findings across{" "}
-          {new Set(data.report.findings.map((f) => f.location.fileName)).size}{" "}
-          files
+          {data.name} ·{" "}
+          {data.report.mode === "discovery" ? (
+            <>Discovery · {data.report.files.length} files</>
+          ) : (
+            <>
+              Enforcement · {data.report.findings.length} findings across{" "}
+              {
+                new Set(data.report.findings.map((f) => f.location.fileName))
+                  .size
+              }{" "}
+              files
+            </>
+          )}
           {data.report !== sample && (
             <button
               onClick={() => {
@@ -527,7 +644,11 @@ function App() {
           )}
         </div>
         {error && <p role="alert">{error} The previous report remains open.</p>}
-        <Explorer key={revision} report={data.report} />
+        {data.report.mode === "discovery" ? (
+          <DiscoveryList key={revision} report={data.report} />
+        ) : (
+          <Explorer key={revision} report={data.report} />
+        )}
       </main>
     </>
   );

@@ -15,7 +15,8 @@
     "test": "npm test -w @intentline/engine && node --test scripts/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run drift",
     "dev": "npm run build -w packages/engine && npm run dev -w apps/studio",
-    "drift": "node scripts/drift.mjs"
+    "drift": "node scripts/drift.mjs",
+    "discover": "node scripts/discover.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
