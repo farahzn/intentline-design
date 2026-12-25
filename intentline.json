@@ -1,0 +1,20 @@
+{
+  "tokens": {
+    "studio.canvas": { "kind": "color", "value": "#f6f7fb" },
+    "studio.text": { "kind": "color", "value": "#202134" },
+    "studio.accent": { "kind": "color", "value": "#6041d9" }
+  },
+  "files": {
+    "apps/studio/style.css": [
+      {
+        "selector": "body",
+        "property": "background",
+        "token": "studio.canvas"
+      },
+      { "selector": "body", "property": "color", "token": "studio.text" },
+      { "selector": "body", "property": "--accent", "token": "studio.accent" }
+    ]
+  },
+  "baseline": "intentline.baseline.json",
+  "policy": { "visible-drift": "new", "invisible-drift": "new" }
+}

@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "intentline-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const write = (file, data) => writeFileSync(join(cwd, file), data);
+  const css = (source) => write("ui.css", source);
+  const config = {
+    tokens: {
+      "--text": { kind: "color", value: "#abc", role: "text" },
+      "--edge": { kind: "color", value: "#abc", role: "border" },
+    },
+    files: {
+      "ui.css": [{ selector: ".title", property: "color", token: "--text" }],
+    },
+    baseline: "base.json",
+  };
+  function run(status, flag = "--json") {
+    write("intentline.json", JSON.stringify(config));
+    const result = spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("drift.mjs", import.meta.url)), flag],
+      { cwd, encoding: "utf8" },
+    );
+    assert.equal(result.status, status, result.stderr + result.stdout);
+    return result.stdout && JSON.parse(result.stdout);
+  }
+  css(".title{color:#000}");
+  write("base.json", JSON.stringify(run(0, "--snapshot")));
+  return { run, css, config, write };
+}
+
+test("line moves retain debt but duplicates and changed values fail", (t) => {
+  const { run, css } = fixture(t);
+  css("\n.title{color:#000}");
+  assert.equal(run(0).findings[0].status, "existing");
+  css(".title{color:#000;color:#000}");
+  assert.deepEqual(
+    run(1).findings.map((f) => f.blocking),
+    [false, true],
+  );
+  css(".title{color:#123}");
+  assert.equal(run(1).summary.unused, 1);
+  css(".title{color:#abc}");
+  assert.equal(run(0).matched, 1);
+});
+test("rule-specific policies include all and report-only", (t) => {
+  const { run, css, config } = fixture(t);
+  config.policy = { "visible-drift": "all", "invisible-drift": "report" };
+  assert.equal(run(1).summary.existing, 1);
+  css(".title{color:var(--edge)}");
+  assert.equal(run(0).findings[0].ruleId, "invisible-drift");
+  delete config.policy;
+  assert.equal(run(1).summary.added, 1);
+});
+test("incomplete scans fail and cannot become baselines", (t) => {
+  const { run, css } = fixture(t);
+  css(".title{");
+  assert.equal(run(2).diagnostics[0].reason, "invalid-css");
+  run(2, "--snapshot");
+  css(".title{color:var(--missing)}");
+  assert.equal(run(2).diagnostics[0].reason, "unknown-reference");
+});
+test("reject missing files, bad policies and invalid baselines", (t) => {
+  const { run, write, config } = fixture(t);
+  write("base.json", "{}");
+  run(2);
+  delete config.baseline;
+  config.policy = { "visible-drift": "ignore" };
+  run(2);
+  delete config.policy;
+  config.files = { "missing.css": config.files["ui.css"] };
+  run(2);
+});

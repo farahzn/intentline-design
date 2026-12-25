@@ -2,7 +2,7 @@
 
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
-## Pass 06 — Evidence-based Resolution Confidence
+## Pass 07 — Automated Drift Prevention
 
 The private Node.js engine parses CSS, TypeScript and TSX strings. React Studio displays serialized engine reports. The engine checks explicit CSS expectations against tokens. File discovery and remediation remain out of scope.
 
@@ -16,7 +16,7 @@ npm run check
 - `npm run typecheck` checks both workspaces and builds engine declarations for Studio.
 - `npm run build` emits ESM and declarations under `packages/engine/dist` and builds Studio in `apps/studio/dist`.
 - `npm test` rebuilds the engine and runs Node tests through the package export.
-- `npm run check` runs typechecking, engine tests and both builds.
+- `npm run check` runs typechecking, engine and CLI tests, both builds and the configured drift check.
 
 See [product scope and milestones](docs/roadmap.md) and [architecture, decisions and limits](docs/architecture.md).
 
@@ -108,3 +108,39 @@ console.log(assessment.level, assessment.recommendation, assessment.blockers);
 ```
 
 Only high confidence returns a recommended token ID. No assessment applies an edit.
+
+## Prevent new drift
+
+Run these commands from the repository root. Build the engine after a fresh install or after changing scanner code.
+
+```sh
+npm ci
+npm run build -w packages/engine
+npm run drift
+npm run --silent drift -- --json > report.json
+```
+
+Import the JSON into Studio for inspection. The CLI adds a status and blocking flag to each finding and a summary to the report. Studio displays the underlying drift. Use the CLI for enforcement status.
+
+Edit [intentline.json](intentline.json) or supply `--config path/to/intentline.json`. File and baseline paths resolve from the config directory. Only explicitly listed CSS files and exact selector/property expectations are checked. The included config checks three Studio body declarations. Add optional theme dictionaries for Studio previews.
+
+| Policy per rule | Effect |
+| --- | --- |
+| new (default) | Block occurrences beyond the accepted baseline |
+| all | Block every occurrence including accepted debt |
+| report | Show findings without blocking |
+
+Exit 0 means the configured policy passed. Exit 1 indicates blocking drift. Exit 2 indicates diagnostics or a configuration, input or CLI error. Invalid inputs may produce only stderr. Diagnostics take priority even for report-only rules.
+
+### Review a baseline
+
+Omit the baseline setting to treat all findings as new. To propose an updated baseline, generate a separate file and review the diff before replacing the configured file.
+
+```sh
+npm run --silent drift -- --snapshot > candidate.json
+git diff --no-index intentline.baseline.json candidate.json
+```
+
+Snapshots include every current finding and refuse incomplete scans. Never redirect into the active baseline. Remove unused allowances after fixes so reintroduced debt fails. Review policy and baseline edits alongside the CSS.
+
+The GitHub Actions workflow runs on pull requests and pushes to main. Repository administrators can require the drift job in branch protection.
