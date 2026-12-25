@@ -273,16 +273,30 @@ export function DiscoveryList({
           }}
         />
         <button onClick={() => input.current?.click()}>Restore review</button>
-        <button disabled={!!drafts.size || !decisions.size} onClick={download}>
+        <button
+          className="export"
+          disabled={!!drafts.size || !decisions.size}
+          onClick={download}
+        >
           Export review ({decisions.size})
         </button>
       </div>
+      <button
+        className="jump"
+        disabled={!rows.length}
+        onClick={() => {
+          const target =
+            document.querySelector<HTMLElement>(".pattern > summary");
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: "start" });
+        }}
+      >
+        Jump to results
+      </button>
       <p>
-        Advisory only. Review priority reflects evidence, not violation severity
-        or fix confidence. Expand a pattern to compare candidates and record one
-        decision per occurrence. Export before replacing this report or
-        reloading. Open the same report and choose Restore review to resume. No
-        automatic storage.
+        Open a pattern, compare the evidence, then choose a source to review.
+        Priority sets the review order. It does not measure severity or
+        confidence. Export decisions before leaving this tab.
       </p>
       <p>
         {report.observations.length} observations · {patterns.length} patterns ·{" "}
@@ -296,7 +310,7 @@ export function DiscoveryList({
         </p>
       ))}
       <label>
-        Search observations
+        <span>Search observations</span>
         <input
           type="search"
           value={query}
@@ -335,7 +349,15 @@ export function DiscoveryList({
               "exception",
               "propose",
             ].map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {{
+                  review: "Flagged",
+                  propose: "Proposed",
+                  exception: "Exception",
+                  draft: "Draft",
+                  unreviewed: "Unreviewed",
+                }[s] ?? s}
+              </option>
             ))}
           </select>
         </label>
@@ -369,6 +391,13 @@ export function DiscoveryList({
         {rows.length} {view.toLowerCase()} shown · {decisions.size} decisions in
         report
       </p>
+      {!rows.length && (
+        <p className="empty">
+          {report.observations.length
+            ? "No results. Reset filters to see all observations."
+            : "No observations in this report. Check the analyzed and unresolved counts above."}
+        </p>
+      )}
       {rows.map(({ pattern: p, indices }) => {
         const row = report.observations[indices[0]!]!;
         return (
@@ -380,9 +409,12 @@ export function DiscoveryList({
                   {row.location.column} ·{" "}
                 </span>
               )}
-              <strong>{p.priority}</strong> · {row.property}{" "}
-              <code>{row.value}</code> · {row.reason.replaceAll("-", " ")} ·{" "}
-              {indices.length} shown of {p.indices.length}
+              <strong className="priority" data-tier={p.priority}>
+                {p.priority}
+              </strong>{" "}
+              {row.property} <code>{row.value}</code> ·{" "}
+              {row.reason.replaceAll("-", " ")} · {indices.length} shown of{" "}
+              {p.indices.length}
             </summary>
             <p>
               {row.level === "potential"

@@ -1,5 +1,5 @@
 """Run after npm run build with Playwright and the selected browser installed."""
-from integration import exercise, reports, keyboard, discovery
+from integration import exercise, reports, keyboard, discovery, onboarding
 from os import getenv
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +26,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         )
         page.goto(f"http://127.0.0.1:{server.server_port}")
         expect(page.locator(".row")).to_have_count(6)
+        onboarding(page, width)
         expect(page.locator(".file")).to_have_count(3)
         expect(page.locator(".logo svg")).to_be_visible()
         expect(page.locator(".confidence")).to_contain_text("Review needed")

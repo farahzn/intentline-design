@@ -1,5 +1,13 @@
 # Intentline MVP readiness audit
 
+## Pass 13 · GO for facilitated trials, NO-GO for public MVP
+
+- **Purpose.** Two synthetic reports let people compare explicit enforcement with advisory discovery before scanning a project. No evidence yet establishes first-time comprehension.
+- **Functionality.** The app's own CSS policy now checks 21 declarations. A sample exercises semantic roles, theme consequences and a documented derived gap. Scanner coverage is unchanged.
+- **Perfection.** The light theme, local fonts, guide, focused navigation and empty-state guidance address observed gaps. Actual people have yet to test the [study tasks](study/TASKS.md). Do not claim accessibility conformance or faster review.
+
+Keep independent labels, team protections, integration review and the existing manual release gates open.
+
 ## Pass 12 decision — NO-GO for a limited public MVP
 
 Continue internal evaluation on trusted inputs. The following evidence supersedes earlier limitations on draft retention and review restoration.

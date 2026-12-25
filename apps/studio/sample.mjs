@@ -1,4 +1,4 @@
-import { analyzeCss } from "@intentline/engine";
+import { analyzeCss, discover } from "@intentline/engine";
 import { writeFileSync } from "node:fs";
 
 const tokens = {
@@ -58,3 +58,26 @@ writeFileSync(
   "sample.json",
   JSON.stringify({ themes, findings, diagnostics: [], matched: 0 }),
 );
+
+const discovery = discover([
+  {
+    fileName: "tokens.css",
+    source: ":root{--surface:#fff;--paper:#fff;--space:8px;--control:4px}",
+  },
+  {
+    fileName: "Card.css",
+    source: ".card{background-color:#fff;gap:8px}\n.badge{gap:6px}",
+  },
+  {
+    fileName: "Menu.css",
+    source: ".menu{background-color:#fff;gap:8px;color:var(--label)}",
+  },
+]);
+const badge = discovery.observations.find((row) => row.selector === ".badge");
+if (!badge) throw Error("Missing sample badge");
+badge.dependency = {
+  source: "Sample badge specification",
+  expression: "calc(var(--control) + 2px)",
+  settings: { wide: "24px" },
+};
+writeFileSync("discovery-sample.json", JSON.stringify(discovery));

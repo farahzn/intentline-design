@@ -4,6 +4,8 @@ import { type Themes } from "@intentline/engine/preview";
 import { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  BookOpen,
+  ArrowLeft,
   ArrowRight,
   Upload,
   Layers,
@@ -18,6 +20,9 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import raw from "./sample.json?raw";
+import "@fontsource-variable/manrope";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import discoveryRaw from "./discovery-sample.json?raw";
 import "./style.css";
 
 const maxBytes = 1024 * 1024;
@@ -198,7 +203,7 @@ function Badge({ item }: { item: Item }) {
   const hidden = invisible(item),
     Icon = hidden ? EyeOff : Eye;
   return (
-    <span className={hidden ? "badge purple" : "badge"}>
+    <span className={hidden ? "badge semantic" : "badge"}>
       <Icon size={14} />
       {hidden ? "Invisible" : "Visible"} drift
     </span>
@@ -269,7 +274,7 @@ function Explorer({ report }: { report: typeof sample }) {
                 onChange={(e) => search(e.target.value)}
               />
             </label>
-            <nav>
+            <nav aria-label="Drift type">
               {Object.entries(counts).map(([name, n]) => (
                 <button
                   key={name}
@@ -281,7 +286,7 @@ function Explorer({ report }: { report: typeof sample }) {
               ))}
             </nav>
           </div>
-          <div className="groups">
+          <div className="groups" role="status">
             <b>{groups.size} groups</b>
             <span>Occurrences</span>
           </div>
@@ -340,7 +345,15 @@ function Explorer({ report }: { report: typeof sample }) {
               </button>
             );
           })}
-          {!item && <p>No groups to display</p>}
+          {!item && (
+            <p className="empty">
+              {report.findings.length
+                ? "Try a different token, file or drift type."
+                : report.diagnostics.length
+                  ? "Check the unresolved declarations above."
+                  : "This report contains no findings."}
+            </p>
+          )}
         </section>
         <section
           id="evidence"
@@ -356,6 +369,19 @@ function Explorer({ report }: { report: typeof sample }) {
         >
           {item ? (
             <>
+              <button
+                className="back"
+                onClick={() =>
+                  document
+                    .querySelector<HTMLButtonElement>(
+                      '.row[aria-pressed="true"]',
+                    )
+                    ?.focus()
+                }
+              >
+                <ArrowLeft size={16} />
+                Back to findings
+              </button>
               <div className="between">
                 <Badge item={item} />
                 <code>{item.property}</code>
@@ -441,17 +467,19 @@ function Explorer({ report }: { report: typeof sample }) {
                 {report.matched} matched declarations ·{" "}
                 {report.diagnostics.length} unresolved checks
               </p>
-              <button
-                onClick={() => {
-                  search("");
-                  filter("All");
-                  document
-                    .querySelector<HTMLInputElement>('input[type="search"]')
-                    ?.focus();
-                }}
-              >
-                Reset filters
-              </button>
+              {report.findings.length > 0 && (
+                <button
+                  onClick={() => {
+                    search("");
+                    filter("All");
+                    document
+                      .querySelector<HTMLInputElement>('input[type="search"]')
+                      ?.focus();
+                  }}
+                >
+                  Reset filters
+                </button>
+              )}
             </>
           )}
         </section>
@@ -504,6 +532,49 @@ const discoverySchema = z.object({
   ),
 });
 export type Discovery = z.infer<typeof discoverySchema>;
+const discoverySample = discoverySchema.parse(JSON.parse(discoveryRaw));
+function Guide() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button className="guide" onClick={() => dialog.current?.showModal()}>
+        <BookOpen size={17} />
+        Quick guide
+      </button>
+      <dialog aria-labelledby="guide-title" ref={dialog}>
+        <form method="dialog">
+          <button>Close guide</button>
+        </form>
+        <h2 id="guide-title">Start with a sample</h2>
+        <h3>Check an expectation</h3>
+        <p>
+          In the enforcement sample, choose Invisible. Compare the two roles,
+          then check Dark in the fix preview. The colors can match in one theme
+          and differ in another.
+        </p>
+        <h3>Explore without a policy</h3>
+        <p>
+          Choose Try discovery, then expand the 6px gap. Check the wide setting
+          and open a source to record a decision. Export before leaving. Restore
+          the review with the same report.
+        </p>
+        <h3>Bring your own report</h3>
+        <p>
+          Choose Import report for a local Intentline JSON file up to 1 MiB. To
+          create a discovery report after building, run this from the Intentline
+          directory.
+        </p>
+        <pre>
+          node scripts/discover.mjs --root ./project --json &gt; report.json
+        </pre>
+        <p>
+          Studio keeps your data in this tab. Review decisions never edit CSS or
+          approve baseline changes.
+        </p>
+      </dialog>
+    </>
+  );
+}
 function App() {
   const dirty = useRef(false);
   const request = useRef(0);
@@ -529,18 +600,32 @@ function App() {
       <header>
         <div className="wrap between">
           <div className="brand">
-            <span className="logo">
-              <Layers />
+            <span className="logo" aria-hidden="true">
+              <svg
+                width="35"
+                height="35"
+                viewBox="0 0 36 36"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+              >
+                <path d="M4 10h10q4 0 6 5l2 6q2 5 6 5h4M4 18h8q3 0 5 5t6 7" />
+                <path d="M4 26h6M24 7h8m-5 8h5" />
+              </svg>
             </span>
-            Intentline <span>/</span> <b>Studio</b>
+            Intentline <b>Built as intended.</b>
           </div>
-          <button
-            className="import"
-            onClick={() => document.getElementById("load")?.click()}
-          >
-            <Upload size={16} />
-            Import report
-          </button>
+          <div className="tools">
+            <Guide />
+            <button
+              className="import"
+              onClick={() => document.getElementById("load")?.click()}
+            >
+              <Upload size={16} />
+              Import report
+            </button>
+          </div>
           <input
             hidden
             id="load"
@@ -589,22 +674,50 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <h1>Inconsistency explorer</h1>
+        <div className="intro">
+          <div>
+            <div className="eyebrow">
+              Studio <span>/</span>{" "}
+              {data.report.mode === "discovery" ? "Discovery" : "Enforcement"}
+            </div>
+            <h1 tabIndex={-1}>
+              {data.report.mode === "discovery"
+                ? "Discovery review"
+                : "Inconsistency explorer"}
+            </h1>
+          </div>
+          {data.report === sample && (
+            <button
+              className="try"
+              onClick={() => {
+                request.current++;
+                set({ name: "Discovery sample", report: discoverySample });
+                reset((n) => n + 1);
+                fail("");
+                document.querySelector("h1")?.focus();
+              }}
+            >
+              Try discovery <ArrowRight size={16} />
+            </button>
+          )}
+        </div>
         <div className="meta" role="status">
           <FileCode2 size={16} />
-          {data.name} ·{" "}
-          {data.report.mode === "discovery" ? (
-            <>Discovery · {data.report.files.length} files</>
-          ) : (
-            <>
-              Enforcement · {data.report.findings.length} findings across{" "}
-              {
-                new Set(data.report.findings.map((f) => f.location.fileName))
-                  .size
-              }{" "}
-              files
-            </>
-          )}
+          <span>
+            {data.name} ·{" "}
+            {data.report.mode === "discovery" ? (
+              <>{data.report.files.length} files · Advisory only</>
+            ) : (
+              <>
+                {data.report.findings.length} findings across{" "}
+                {
+                  new Set(data.report.findings.map((f) => f.location.fileName))
+                    .size
+                }{" "}
+                files
+              </>
+            )}
+          </span>
           {data.report !== sample && (
             <button
               onClick={() => {
@@ -616,7 +729,9 @@ function App() {
                 fail("");
               }}
             >
-              Restore sample
+              {data.report === discoverySample
+                ? "Enforcement sample"
+                : "Restore sample"}
             </button>
           )}
         </div>

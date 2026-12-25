@@ -1,5 +1,24 @@
 # Intentline design-system gap review
 
+## Pass 13 · Quiet Precision light theme
+
+Studio now presents Intentline with the tagline “Built as intended.” The following choices implement the approved direction. Their exact values and the new line mark are provisional pending design review.
+
+| Role | Implementation |
+| --- | --- |
+| Canvas and foreground | Warm ivory #F8F7F0, near-white #FFFEFA and botanical ink #152F26 |
+| Interaction | #176346 actions, pale selection, visible focus on light and solid controls |
+| Evidence | Amber warnings, blue information and green confirmation with text labels. Imported swatches retain their supplied colors. |
+| Typography | Locally bundled Manrope Variable and IBM Plex Mono, SIL Open Font License 1.1. Both license texts ship in the production output. |
+| Interaction timing | 150ms color changes. Reduced motion removes transitions. Native dialog provides guide dismissal. |
+| Layout | Two panes above 850 CSS pixels, one column below with evidence navigation. Header and controls reflow at 540px. |
+
+The drift configuration checks 18 root colors plus body background, body text and button color. The additional contrast tests check selected configured pairs at 4.5:1 for text and 3:1 for controls and focus. They cannot establish accessibility across arbitrary content or all rendered states. No baseline changes were made.
+
+Outstanding work includes brand approval, dark Studio mode, broader component and spacing governance, physical-device review, screen readers and human validation. Dark theme comparisons in reports remain distinct from Studio appearance.
+
+## Historical review before Pass 13
+
 The approved direction is **Intentline — Built as intended.** Quiet Precision calls for a light-first experience with warm ivory, botanical ink and restrained green. This review used the built Explorer at 1280 and 320 CSS pixels and inspected the imported card report. The findings below are design judgments informed by the rendered UI and source. No visual rebrand shipped in this pass.
 
 | Priority | Observed in Studio | Migration and acceptance evidence |

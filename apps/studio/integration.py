@@ -249,3 +249,40 @@ def discovery(page):
     expect(page.get_by_role("button", name="Propose expectation")).to_have_count(0)
     expect(page.get_by_label("Rationale")).to_be_visible()
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
+
+
+def onboarding(page, width):
+    guide = page.get_by_role("button", name="Quick guide")
+    guide.press("Enter")
+    dialog = page.get_by_role("dialog", name="Start with a sample")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("button", name="Close guide")).to_be_focused()
+    assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth")
+    page.keyboard.press("Escape")
+    expect(guide).to_be_focused()
+    page.emulate_media(reduced_motion="reduce")
+    assert guide.evaluate("g => getComputedStyle(g).transitionDuration") == "0s"
+    page.get_by_role("button", name="Try discovery").press("Enter")
+    expect(page.get_by_role("heading", name="Discovery review")).to_be_focused()
+    expect(page.locator(".pattern")).to_have_count(4)
+    expect(page.locator(".file")).to_have_count(6)
+    search = page.get_by_role("searchbox", name="Search observations")
+    if width <= 850:
+        page.get_by_role("button", name="Jump to results").press("Enter")
+        expect(page.locator(".pattern > summary").first).to_be_focused()
+    search.fill("6px")
+    page.locator(".pattern > summary").press("Enter")
+    expect(page.locator(".review")).to_contain_text("26px · differs")
+    search.fill("missing-query")
+    expect(page.locator(".empty")).to_contain_text("Reset filters")
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Enforcement sample").press("Enter")
+    expect(page.locator(".import")).to_be_focused()
+    row = page.locator(".row").first
+    row.press("Enter")
+    if width <= 850:
+        page.get_by_role("button", name="Back to findings").press("Enter")
+        expect(row).to_be_focused()
+    else:
+        page.keyboard.press("Escape")
+    page.emulate_media(reduced_motion="no-preference")

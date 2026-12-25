@@ -1,6 +1,30 @@
-# Pass 12 review usability
+# Studio usability validation
 
-## Demonstrated tasks
+## Pass 13 · First-use study
+
+**Participant count 0.** No independent participants were available in the development session. The following is a runnable protocol. No user success rate, preference or time savings can be inferred from automated runs.
+
+### Facilitator setup
+
+Build with `npm ci --ignore-scripts` and `npm run check`. Serve the production output locally with `python -m http.server 4173 --bind 127.0.0.1 --directory apps/studio/dist`. Start each participant in a fresh browser context at http://127.0.0.1:4173. Use a standard browser download directory that participants can access. No external account or real project files are needed.
+
+Share only the [participant tasks](study/TASKS.md). Obtain consent for anonymous task notes. Do not record the screen, source data or identities. Alternate orders A and B across independent participants. Include first-time developers, design-system maintainers and people using assistive technology. Use a fresh copy of the [blank observation sheet](study/RESULTS.csv) outside the repository. Do not commit individual responses.
+
+Start the timer after reading each task. Stop when the participant gives an answer or abandons the task. Record independent completion, assisted completion, incorrect completion or abandonment. Mark any prompt or guide use. Compare outcomes per task across orders before comparing median times among correct completions. Report sample sizes and missing responses. Watch for silent data loss and mistaken beliefs that a click changes a repository.
+
+### Facilitator scoring key
+
+- Muted text uses a border role. Light values match. Dark changes from #475569 to #CBD5E1. High contrast lacks the replacement. Confidence is withheld. Caption.css and Badge.css are valid sources.
+- White backgrounds and 8px gaps each occur in Card.css and Menu.css. Two candidates match white. Even the single 8px match needs independent intent.
+- The badge matches 6px by default. The wide setting requires 26px. An export and restoration in the same discovery sample recovers the flag. No source, policy or baseline changed.
+
+### Engineering observations
+
+The first narrow layout orphaned the file icon. The search label ran into the placeholder on desktop. Grouping the file metadata and separating the label fixed both. At 320px the filter controls pushed the first pattern below the initial viewport. Jump to results now focuses its disclosure. Back to findings restores the selected row on narrow screens. These are inspection findings.
+
+The browser suite checks guide dismissal and return focus, reduced motion, six sample occurrences in four patterns, search, empty-state guidance and switching back to enforcement. Run the existing smoke suite below. Physical-device touch, screen readers and human comprehension remain pending.
+
+## Pass 12 · Demonstrated tasks
 
 Run `npm ci --ignore-scripts` and `npm run check`. With Playwright and its browsers installed, run `python apps/studio/smoke.py` with STUDIO_BROWSER set separately to chromium, firefox and webkit. The production Studio suite uses 1280, 375 and 320 CSS pixels.
 

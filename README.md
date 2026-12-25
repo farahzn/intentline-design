@@ -1,5 +1,9 @@
 # Intentline
 
+## Pass 13 — Studio first use
+
+Run `npm ci --ignore-scripts`, then `npm run dev`. Open **Quick guide** to explore the enforcement sample or **Try discovery** to review six observations across three synthetic files. The samples run locally. Use **Enforcement sample** to return. Review the [visual system](docs/DESIGN_SYSTEM_GAPS.md) and [independent study protocol](docs/USABILITY_VALIDATION.md).
+
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
 ## Pass 12 — Review reliability
@@ -139,7 +143,7 @@ npm run --silent drift -- --json > report.json
 
 Import the JSON into Studio for inspection. The CLI adds a status and blocking flag to each finding and a summary to the report. Studio displays the underlying drift and per-occurrence baseline status. The CLI controls enforcement.
 
-Edit [intentline.json](intentline.json) or supply `--config path/to/intentline.json`. File and baseline paths resolve from the config directory. Only explicitly listed CSS files and exact selector/property expectations are checked. The included config checks three Studio body declarations. Add optional theme dictionaries for Studio previews.
+Edit [intentline.json](intentline.json) or supply `--config path/to/intentline.json`. File and baseline paths resolve from the config directory. Only explicitly listed CSS files and exact selector/property expectations are checked. The included config checks 18 Studio color definitions and three uses. Add optional theme dictionaries for Studio previews.
 
 | Policy per rule | Effect |
 | --- | --- |

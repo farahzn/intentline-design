@@ -1,5 +1,12 @@
 # Limited public MVP release checklist
 
+## Pass 13 · Product experience
+
+- [x] Apply light semantic colors, ship local font licenses and test configured contrast pairs.
+- [x] Exercise keyboard entry and dismissal of the guide, switching samples and reduced motion.
+- [ ] Obtain approval of the mark, palette, typography and wording. Verify zoom, physical devices, screen readers and forced colors manually.
+- [ ] Run [independent sessions](USABILITY_VALIDATION.md) and review comprehension, mistakes, abandoned tasks and lost work before a public decision.
+
 ## Pass 12 review reliability
 
 - [x] Reconcile the default Workspace report and test the frozen badge at two settings with an independently documented relationship.
