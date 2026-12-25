@@ -37,6 +37,7 @@ const configSchema = z.strictObject({
     .prefault({}),
 });
 const entry = z.strictObject({
+  context: z.array(z.string()).optional(),
   fileName: text,
   ruleId: z.enum(["visible-drift", "invisible-drift"]),
   selector: text,

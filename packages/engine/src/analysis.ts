@@ -1,14 +1,30 @@
-import { CssSyntaxError } from "postcss";
-import type { CssAnalysis, Evidence, Expectation, Report, SemanticEvidence, Token } from "./contracts.js";
+import { CssSyntaxError, type Declaration } from "postcss";
+import type {
+  CssAnalysis,
+  Evidence,
+  Expectation,
+  Report,
+  SemanticEvidence,
+  Token,
+} from "./contracts.js";
 import { parseCss } from "./parsers.js";
 
 import { normalize } from "./values.js";
 
-function compare(report: Report, evidence: Evidence, input: CssAnalysis, expected: Token) {
-  const reference = /^var\(\s*(--[a-zA-Z0-9_-]+)\s*\)$/i.exec(evidence.observed.trim())?.[1];
+function compare(
+  report: Report,
+  evidence: Evidence,
+  input: CssAnalysis,
+  expected: Token,
+) {
+  const reference = /^var\(\s*(--[a-zA-Z0-9_-]+)\s*\)$/i.exec(
+    evidence.observed.trim(),
+  )?.[1];
   let semantic: SemanticEvidence | undefined;
   if (reference) {
-    const observed = Object.hasOwn(input.tokens, reference) ? input.tokens[reference] : undefined;
+    const observed = Object.hasOwn(input.tokens, reference)
+      ? input.tokens[reference]
+      : undefined;
     const context = { evidence, observedToken: reference };
     if (!observed) {
       report.diagnostics.push({ reason: "unknown-reference", ...context });
@@ -25,21 +41,34 @@ function compare(report: Report, evidence: Evidence, input: CssAnalysis, expecte
       return;
     }
     semantic = {
-      ...evidence, observedToken: reference, observedValue: observed.value,
-      observedRole, expectedRole,
+      ...evidence,
+      observedToken: reference,
+      observedValue: observed.value,
+      observedRole,
+      expectedRole,
     };
   }
 
-  const actual = normalize(expected.kind, semantic?.observedValue ?? evidence.observed);
+  const actual = normalize(
+    expected.kind,
+    semantic?.observedValue ?? evidence.observed,
+  );
   const target = normalize(expected.kind, evidence.expected);
   if (!actual || !target) {
     report.diagnostics.push({ reason: "unsupported-value", evidence });
   } else if (actual.unit && target.unit && actual.unit !== target.unit) {
     report.diagnostics.push({ reason: "incomparable-units", evidence });
   } else if (actual.value !== target.value) {
-    report.findings.push({ ruleId: "visible-drift", ...(semantic ?? evidence) });
+    report.findings.push({
+      ruleId: "visible-drift",
+      ...(semantic ?? evidence),
+    });
   } else if (semantic && semantic.observedRole !== semantic.expectedRole) {
-    report.findings.push({ ruleId: "invisible-drift", ...semantic, equalValues: true });
+    report.findings.push({
+      ruleId: "invisible-drift",
+      ...semantic,
+      equalValues: true,
+    });
   } else {
     report.matched++;
   }
@@ -69,12 +98,26 @@ export function analyzeCss(input: CssAnalysis): Report {
     groups.set(key, group);
   }
 
-  for (const group of groups.values()) {
+  const declarations = new Map<string, Declaration[]>();
+  root.walkDecls((declaration) => {
+    const parent = declaration.parent;
+    if (parent?.type !== "rule") return;
+    const key = JSON.stringify([parent.selector, declaration.prop]);
+    if (!groups.has(key)) return;
+    const list = declarations.get(key) ?? [];
+    list.push(declaration);
+    declarations.set(key, list);
+  });
+
+  for (const [key, group] of groups) {
     const expectation = group.values().next().value;
     if (!expectation) continue;
-    const { selector, property, token } = expectation;
+    const { token } = expectation;
     if (group.size > 1) {
-      report.diagnostics.push({ reason: "conflicting-expectations", expectation });
+      report.diagnostics.push({
+        reason: "conflicting-expectations",
+        expectation,
+      });
       continue;
     }
     const target = Object.hasOwn(tokens, token) ? tokens[token] : undefined;
@@ -82,20 +125,32 @@ export function analyzeCss(input: CssAnalysis): Report {
       report.diagnostics.push({ reason: "missing-token", expectation });
       continue;
     }
-    let found = false;
-    root.walkDecls(property, declaration => {
-      const parent = declaration.parent;
-      const start = declaration.source?.start;
-      if (parent?.type !== "rule" || parent.selector !== selector || !start) return;
-      found = true;
-      compare(report, {
-        ...expectation,
-        location: { fileName, line: start.line, column: start.column },
-        observed: declaration.value,
-        expected: target.value,
-      }, input, target);
-    });
-    if (!found) report.diagnostics.push({ reason: "no-declaration", expectation });
+    const matches = declarations.get(key);
+    if (!matches) {
+      report.diagnostics.push({ reason: "no-declaration", expectation });
+      continue;
+    }
+    for (const declaration of matches) {
+      const start = declaration.source!.start!;
+      const context: string[] = [];
+      for (let node = declaration.parent?.parent; node; node = node.parent) {
+        if (node.type === "atrule")
+          context.unshift("@" + node.name + " " + node.params);
+        if (node.type === "rule") context.unshift(node.selector);
+      }
+      compare(
+        report,
+        {
+          ...expectation,
+          ...(context.length ? { context } : {}),
+          location: { fileName, line: start.line, column: start.column },
+          observed: declaration.value,
+          expected: target.value,
+        },
+        input,
+        target,
+      );
+    }
   }
   return report;
 }

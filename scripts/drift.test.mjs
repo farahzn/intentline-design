@@ -107,3 +107,12 @@ test("a modified baseline cannot match a different value and rejects extra field
   write("base.json", JSON.stringify(snapshot));
   run(2);
 });
+
+test("moving an accepted declaration between media contexts is new drift", (t) => {
+  const { css, run, write } = fixture(t);
+  css("@media print{.title{color:#000}}");
+  write("base.json", JSON.stringify(run(0, "--snapshot")));
+  assert.equal(run(0).summary.existing, 1);
+  css("@media screen{.title{color:#000}}");
+  assert.deepEqual(run(1).findings[0].context, ["@media screen"]);
+});

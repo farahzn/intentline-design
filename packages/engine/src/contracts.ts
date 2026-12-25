@@ -24,6 +24,7 @@ export interface Location {
 }
 
 export interface Evidence extends Expectation {
+  context?: string[] | undefined;
   location: Location;
   observed: string;
   expected: string;

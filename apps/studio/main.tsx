@@ -27,6 +27,7 @@ const semantic = {
   observedValue: str,
 };
 const base = z.object({
+  context: z.array(str).optional(),
   status: z.enum(["new", "existing"]).optional(),
   blocking: z.boolean().optional(),
   selector: str,
@@ -374,6 +375,7 @@ function Explorer({ report }: { report: typeof sample }) {
                   <ArrowRight size={18} />
                 </span>
               </div>
+              {item.context && <p>{item.context.join(" → ")}</p>}
               <Preview item={item} themes={report.themes ?? {}} />
               <h3>
                 <ScanLine size={18} />

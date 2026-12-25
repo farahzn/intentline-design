@@ -120,7 +120,7 @@ npm run drift
 npm run --silent drift -- --json > report.json
 ```
 
-Import the JSON into Studio for inspection. The CLI adds a status and blocking flag to each finding and a summary to the report. Studio displays the underlying drift. Use the CLI for enforcement status.
+Import the JSON into Studio for inspection. The CLI adds a status and blocking flag to each finding and a summary to the report. Studio displays the underlying drift and per-occurrence baseline status. The CLI controls enforcement.
 
 Edit [intentline.json](intentline.json) or supply `--config path/to/intentline.json`. File and baseline paths resolve from the config directory. Only explicitly listed CSS files and exact selector/property expectations are checked. The included config checks three Studio body declarations. Add optional theme dictionaries for Studio previews.
 
