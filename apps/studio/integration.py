@@ -115,7 +115,8 @@ def keyboard(page):
     if sequential:
         page.keyboard.press("Tab")
         expect(row).to_be_focused()
-    expect(row).to_have_accessible_name("--text-muted color Invisible drift var(--border-strong) to #667085 2 occurrences")
+    expect(row).to_have_accessible_name("--text-muted color 2")
+    expect(row).to_have_accessible_description("Invisible drift var(--border-strong) to #667085")
     row.press("Enter")
     expect(page.get_by_role("region", name="Finding evidence")).to_be_focused()
     page.keyboard.press("Escape")

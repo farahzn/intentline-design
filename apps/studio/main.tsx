@@ -289,15 +289,11 @@ function Explorer({ report }: { report: typeof sample }) {
                 className="row"
                 aria-pressed={list === active}
                 aria-controls="evidence"
-                aria-label={[
-                  f.token,
-                  f.property,
+                aria-description={[
                   invisible(f) ? "Invisible drift" : "Visible drift",
                   f.observed,
                   "to",
                   f.expected,
-                  list.length,
-                  "occurrences",
                 ].join(" ")}
                 onClick={(event) => {
                   select(key);
