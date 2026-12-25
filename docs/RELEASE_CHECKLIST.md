@@ -1,5 +1,12 @@
 # Limited public MVP release checklist
 
+## Pass 11 review gates
+
+- [x] Reconcile occurrence identity and counts with the pinned Workspace. Separate mutation results from naturally labelled observations.
+- [ ] Independently label semantic groups and candidates, including derived expressions. Measure review time and errors against individual review.
+- [ ] Manually test screen-reader announcements, keyboard-only navigation through a long queue, zoom, forced colors and export recovery.
+- [ ] Verify hosted checks on the final Pass 11 SHA, review cumulative changes against main and obtain independent approvals where required. Earlier pass decisions remain historical.
+
 **Decision: NO-GO.** Internal evaluation with trusted local inputs can continue. A checked item records evidence for this audit only. Recheck the exact candidate before release.
 
 ## Pass 10 update

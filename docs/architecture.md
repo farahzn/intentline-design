@@ -82,3 +82,7 @@ The Node discovery CLI owns bounded directory traversal. The pure engine takes s
 The enforcement CLI still defaults to the base dictionary. Each explicitly supplied setting is an additional independent run of the same expectations. Setting labels are preserved in JSON and baseline entries. A shared restricted arithmetic helper supports length comparison in discovery, enforcement and preview. Confidence treats a calculated mismatch as requiring review.
 
 Studio validates discovery separately and searches its observations. Only enforcement data reaches the existing evidence, theme and confidence components. Older reports without a mode remain on the enforcement path. The row cap includes discovery observations and diagnostics.
+
+## Pass 11 · advisory review
+
+The CSS collector retains enclosing contexts. The browser-safe engine review module consumes plain discovery reports without parser imports. The CLI prints the pattern count in text mode. JSON keeps occurrence-level evidence and Studio derives groups locally. Each group points into one report by index. The React revision boundary discards local decisions on replacement. Downloads separate occurrence notes from proposed file expectations. No write path connects review to enforcement, source or baseline management. See [grouping](DISCOVERY_INTELLIGENCE.md) and [approval boundaries](REVIEW_WORKFLOW.md).

@@ -7,10 +7,7 @@ import { calculate } from "./calculation.js";
 type Source = { fileName: string; source: string };
 type Resolution = { value: string } | { reason: string };
 const reference = /^var\(\s*(--[\w-]+)\s*\)$/i;
-const spacing =
-  /^(?:(?:margin|padding)(?:-(?:top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?|(?:row-|column-)?gap)$/;
-const color =
-  /^(?:color|background|background-color|border(?:-(?:top|right|bottom|left))?-color|outline-color|fill|stroke|caret-color|accent-color)$/;
+import { spacing, color } from "./review.js";
 function identity(raw: string) {
   const kind = raw.startsWith("#") ? "color" : "length";
   const parsed = normalize(kind, raw);
@@ -44,7 +41,18 @@ export function discover(sources: readonly Source[]) {
           const parent = d.parent;
           if (parent?.type !== "rule") return;
           const { line, column } = d.source!.start!;
+          const context: string[] = [];
+          for (
+            let node = parent.parent;
+            node;
+            node = node.type === "root" ? undefined : node.parent
+          ) {
+            if (node.type === "atrule")
+              context.push("@" + node.name + " " + node.params);
+            if (node.type === "rule") context.push(node.selector);
+          }
           const row = {
+            context,
             location: { fileName, line, column },
             selector: parent.selector,
             property: d.prop,
@@ -104,6 +112,7 @@ export function discover(sources: readonly Source[]) {
     value: string;
     level: "potential" | "info";
     reason: string;
+    context?: string[];
     candidates: string[];
   }[] = [];
   for (const file of files) {
@@ -120,6 +129,7 @@ export function discover(sources: readonly Source[]) {
         candidates: string[] = [],
       ) => {
         observations.push({
+          ...(u.context?.length ? { context: u.context } : {}),
           location: u.location,
           selector: u.selector,
           property: u.property,

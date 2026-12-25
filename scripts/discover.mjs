@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve, matchesGlob } from "node:path";
 import { parseArgs } from "node:util";
-import { discover } from "@intentline/engine";
+import { discover, reviewPatterns } from "@intentline/engine";
 
 function run() {
   const { values } = parseArgs({
@@ -73,6 +73,7 @@ function run() {
   if (values.json) console.log(JSON.stringify(report));
   else {
     console.log("Discovery only", files.length, "files", report.summary);
+    console.log(reviewPatterns(report).length, "review patterns · open JSON in Studio to inspect");
     for (const row of report.observations)
       console.log(
         row.location.fileName,

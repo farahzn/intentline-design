@@ -1,6 +1,7 @@
 import { assessResolution } from "@intentline/engine/confidence";
 import { type Themes } from "@intentline/engine/preview";
-import { useState } from "react";
+import { reviewPatterns } from "@intentline/engine/review";
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   ArrowRight,
@@ -468,7 +469,18 @@ const discoverySchema = z.object({
     declarations: count,
   }),
   files: z.array(z.object({ fileName: str })),
-  tokens: z.array(z.object({ name: str })),
+  tokens: z.array(
+    z.object({
+      name: str,
+      value: z.string().optional(),
+      kind: z.enum(["color", "length"]).optional(),
+      role: str.optional(),
+      settings: z
+        .record(z.string().trim().min(1).max(100), z.string().max(100))
+        .refine((v) => Object.keys(v).length <= 20)
+        .optional(),
+    }),
+  ),
   diagnostics: z.array(z.object({ fileName: str, reason: str })),
   observations: z.array(
     z.object({
@@ -477,27 +489,184 @@ const discoverySchema = z.object({
       selector: str,
       property: str,
       value: z.string(),
-      candidates: z.array(str),
+      candidates: z.array(str).max(12),
+      role: str.optional(),
+      context: z.array(str).optional(),
       location: base.shape.location,
     }),
   ),
 });
 type Discovery = z.infer<typeof discoverySchema>;
+function ReviewRow({
+  summary,
+  render,
+}: {
+  summary: React.ReactNode;
+  render: () => React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <details
+      className="file"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary>{summary}</summary>
+      {expanded && render()}
+    </details>
+  );
+}
 function DiscoveryList({ report }: { report: Discovery }) {
   const [query, search] = useState("");
-  const items = report.observations.filter((o) =>
-    [
-      o.reason,
-      o.selector,
-      o.property,
-      o.value,
-      o.location.fileName,
-      ...o.candidates,
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const patterns = useMemo(() => reviewPatterns(report), [report]);
+  const [priority, filter] = useState("");
+  const [individual, toggle] = useState(false);
+  type Decision = { action: string; rationale: string; token: string };
+  const [notes, setNotes] = useState<Record<number, Decision>>({});
+  const decisions = Object.entries(notes).map(([id, note]) => {
+    const { location, selector, property, value, context } =
+      report.observations[Number(id)]!;
+    return {
+      location,
+      selector,
+      property,
+      value,
+      context,
+      action: note.action,
+      rationale: note.rationale,
+      expectation:
+        note.action === "Propose"
+          ? { selector, property, token: note.token }
+          : undefined,
+    };
+  });
+  const incomplete = decisions.some(
+    (d) =>
+      (d.action === "Exception" && !d.rationale.trim()) ||
+      (d.expectation && !d.expectation.token.trim()),
   );
+  function download() {
+    const files = Object.create(null);
+    for (const d of decisions)
+      if (d.expectation)
+        (files[d.location.fileName] ??= []).push(d.expectation);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob(
+        [
+          JSON.stringify(
+            { advisory: true, decisions, proposedConfig: { files } },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
+    );
+    link.download = "intentline-review.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  const items = patterns
+    .filter((p) => !priority || priority === p.priority)
+    .flatMap((p) => {
+      const ids = p.ids.filter((id) => {
+        const o = report.observations[id]!;
+        return [
+          o.reason,
+          o.selector,
+          o.property,
+          o.value,
+          o.location.fileName,
+          o.role,
+          ...(o.context ?? []),
+          ...o.candidates,
+          notes[id]?.action,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase());
+      });
+      return individual
+        ? ids.map((id) => ({ p, ids: [id] }))
+        : ids.length
+          ? [{ p, ids }]
+          : [];
+    });
+  function occurrence(id: number) {
+    const o = report.observations[id]!;
+    const note = notes[id];
+    const location = [
+      o.location.fileName,
+      o.location.line,
+      o.location.column,
+    ].join(":");
+    return (
+      <fieldset key={id}>
+        <legend>{location}</legend>
+        <code>
+          {o.context?.join(" / ")} {o.selector} · {o.property}: {o.value}
+        </code>
+        <label>
+          Decision
+          <select
+            value={note?.action ?? ""}
+            onChange={(e) => {
+              const next = { ...notes };
+              if (e.target.value)
+                next[id] = { action: e.target.value, rationale: "", token: "" };
+              else delete next[id];
+              setNotes(next);
+            }}
+          >
+            <option value="">Unreviewed</option>
+            <option>Further review</option>
+            <option>Exception</option>
+            {o.location.fileName.endsWith(".css") && (
+              <option value="Propose">Propose expectation</option>
+            )}
+          </select>
+        </label>
+        {note?.action === "Exception" && (
+          <label>
+            Required rationale
+            <input
+              required
+              maxLength={500}
+              value={note.rationale}
+              onChange={(e) =>
+                setNotes({
+                  ...notes,
+                  [id]: { ...note, rationale: e.target.value },
+                })
+              }
+            />
+          </label>
+        )}
+        {note?.action === "Propose" && (
+          <>
+            <label>
+              Expected token ID
+              <input
+                required
+                maxLength={200}
+                value={note.token}
+                onChange={(e) =>
+                  setNotes({
+                    ...notes,
+                    [id]: { ...note, token: e.target.value.trim() },
+                  })
+                }
+              />
+            </label>
+            <p>
+              Applies to every matching selector and property in this file.
+              Check duplicates before adoption.
+            </p>
+          </>
+        )}
+      </fieldset>
+    );
+  }
   return (
     <section className="detail">
       <h2>Discovery observations</h2>
@@ -525,24 +694,79 @@ function DiscoveryList({ report }: { report: Discovery }) {
           placeholder="Search observations"
         />
       </label>
-      <p role="status">{items.length} observations</p>
-      {items.map((o, i) => (
-        <div className="file" key={i}>
-          <strong>
-            {o.level === "potential" ? "Potential" : "Information"}
-          </strong>
-          {o.reason}{" "}
-          <code>
-            {o.selector} · {o.property}: {o.value}
-          </code>
-          <code>
-            {o.location.fileName}:{o.location.line}:{o.location.column}
-          </code>
-          {o.candidates.length > 0 && (
-            <div>Value candidates · {o.candidates.join(", ")}</div>
-          )}
-        </div>
-      ))}
+      <div className="review">
+        <label>
+          Review priority
+          <select value={priority} onChange={(e) => filter(e.target.value)}>
+            <option value="">All priorities</option>
+            <option>First</option>
+            <option>Next</option>
+            <option>Later</option>
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={individual}
+            onChange={(e) => toggle(e.target.checked)}
+          />
+          Individual occurrences
+        </label>
+        <p>
+          Open a row to compare tokens and record decisions. Priority orders
+          inspection only. Export before replacing or closing this report.
+          Changing a decision clears its details.
+        </p>
+        <button disabled={!decisions.length || incomplete} onClick={download}>
+          Export advisory review ({decisions.length})
+        </button>
+        <p role="status">
+          {incomplete &&
+            "Complete required rationales or token IDs before export. "}
+          {items.length} {individual ? "occurrences" : "patterns"} shown ·{" "}
+          {report.observations.length} total observations
+        </p>
+        {items.map(({ p, ids }) => {
+          const o = report.observations[ids[0]!]!;
+          return (
+            <ReviewRow
+              key={String(individual) + ids[0]}
+              summary={
+                <>
+                  <strong>
+                    {p.priority} · {o.property}: {o.value}
+                  </strong>{" "}
+                  · {o.level} · {o.reason} · {ids.length} shown
+                  <div>{p.reasons.join(" · ")}</div>
+                  {!!p.candidates.length && (
+                    <div>
+                      Value candidates ·{" "}
+                      {p.candidates.map((c) => c.name).join(", ")}
+                    </div>
+                  )}
+                </>
+              }
+              render={() => (
+                <>
+                  {o.role && <p>Expected role · {o.role}</p>}
+                  {p.candidates.map((c) => (
+                    <p key={c.name}>
+                      <code>
+                        {c.name} {c.value}
+                      </code>{" "}
+                      · {c.exact && "Exact value · "}
+                      {c.status} {c.role}{" "}
+                      {c.changes.length > 0 &&
+                        "· Differs in " + c.changes.join(", ")}
+                    </p>
+                  ))}
+                  {ids.map(occurrence)}
+                </>
+              )}
+            />
+          );
+        })}
+      </div>
     </section>
   );
 }

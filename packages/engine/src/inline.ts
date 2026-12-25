@@ -8,6 +8,7 @@ export interface Usage {
   property: string;
   value: string;
   dynamic?: boolean;
+  context?: string[];
 }
 
 export function inlineStyles(fileName: string, source: string) {

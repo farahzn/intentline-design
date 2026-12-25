@@ -1,5 +1,9 @@
 # Intentline
 
+## Pass 11 — Review discovery patterns
+
+Import [discovery JSON](docs/DISCOVERY_ENGINE.md) into Studio to compare [patterns and candidate evidence](docs/DISCOVERY_INTELLIGENCE.md). Expand occurrences, document exceptions and [export proposed expectations](docs/REVIEW_WORKFLOW.md) for deliberate validation. Local decisions expire with the report. Internal evaluation only. See [external validation](docs/REAL_WORLD_VALIDATION.md).
+
 Intentline is an independent design system integrity tool. Its goal is to explain where implementation diverges from design intent and help teams evaluate fixes across themes.
 
 ## Pass 10 — Discovery and detection reliability

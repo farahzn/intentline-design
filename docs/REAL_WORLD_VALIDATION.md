@@ -50,3 +50,15 @@ The equal-white substitution was verified visually equivalent by computed CSS. U
 ## Pass 10 repeat
 
 The isolated checkout remained at the same revision. The previously frozen upstream assertions supplied the only scored expectations. The scanner now resolves the calculated badge gap and runs both settings from one config. No extra production intent was assigned from token names or matching values. [Detection coverage](DETECTION_COVERAGE.md) records the new measurements, including discovery across all four CSS files, a separate TSX probe and timings. The Pass 09 tables above are historical. The native hardcoded-color and propagation checks remain valuable.
+
+## Pass 11 · review evidence
+
+Repeated the default four-file CSS discovery on the same pinned revision using Node 24.22.3. Compared the original Pass 10 JSON with the new scan in source order. Removing only the new optional nesting metadata gave identical content for all 471 observations. All 471 indices appeared exactly once across 305 patterns. Of those, 53 repeat, 21 span files and the largest contains 17 occurrences. The queue contains 93 Next and 212 Later patterns. None met First criteria.
+
+There are 166 fewer initial rows (35.2%). Reviewing all locations still requires 471 inspections. No human task times or usability outcomes were measured. An independent mechanical check found zero groups mixing reason, classification, property, enclosing context, candidate list or lowercased raw value. This cannot detect unrelated component roles behind identical literals. Semantic grouping errors and missed opportunities outside supported syntax remain unverified. Thirty unsupported values and twelve scoped or conflicting references remain visible.
+
+Of 164 candidate-bearing occurrences, 106 have ambiguous scalar matches, 18 have one scalar without role evidence and 40 match only shorthand components. Neither labelled gap appears as a discovery observation in the original, so natural candidate precision and recall are undefined.
+
+In an isolated in-memory copy of board.css, replace the card-title control gap with 4px and the stage-badge calculation with 6px. Compare against the two upstream expectations from Pass 10. The expected control ID appeared among two candidates (one hit in one directly labelled scalar case). The badge's two equal-value candidates omit the required control-plus-2px relationship. Neither tracks the asserted change to 26px. This is a missed derived expectation. Do not extrapolate from these mutations or infer the intended semantics of the other candidates.
+
+With files preloaded, time discover and reviewPatterns separately using performance.now, discard one warm-up and sort 30 sequential runs. Median by nearest rank and p95 were 6.27 / 12.79 ms for scanning and 2.01 / 6.04 ms for grouping. These local measurements exclude startup, disk, serialization, rendering and human review.

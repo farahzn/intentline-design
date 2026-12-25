@@ -140,3 +140,46 @@ def discovery(page):
     page.get_by_role("searchbox", name="Search observations").fill("gap")
     expect(page.locator(".file")).to_have_count(1)
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    summary = page.locator("summary").last
+    summary.focus()
+    page.keyboard.press("Enter")
+    expect(summary).to_be_focused()
+    expect(page.get_by_role("combobox", name="Decision")).to_be_visible()
+    page.keyboard.press("Tab")
+    choice = page.get_by_role("combobox", name="Decision")
+    if page.context.browser.browser_type.name == "webkit":
+        choice.focus()
+    expect(choice).to_be_focused()
+    choice.select_option("Exception")
+    export = page.get_by_role("button", name="Export advisory review")
+    expect(export).to_be_disabled()
+    page.get_by_label("Required rationale").fill("Approved local spacing")
+    expect(export).to_be_enabled()
+    choice.select_option("Propose")
+    expect(export).to_be_disabled()
+    page.get_by_label("Expected token ID").fill("--gap")
+    with page.expect_download() as downloaded:
+        export.click()
+    review = json.loads(downloaded.value.path().read_text())
+    assert review["proposedConfig"]["files"]["button.css"] == [
+        {"selector": ".label", "property": "gap", "token": "--gap"}
+    ]
+    page.get_by_label("Individual occurrences").check()
+    expect(page.locator(".file")).to_have_count(1)
+    assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    if page.viewport_size["width"] == 1280:
+        large = json.loads(payload)
+        large["observations"] *= 500
+        def upload():
+            page.locator("#load").set_input_files({
+                "name": "large.json", "mimeType": "application/json",
+                "buffer": json.dumps(large).encode(),
+            })
+        upload()
+        expect(page.locator(".review")).to_contain_text("2 patterns shown")
+        expect(page.get_by_role("button", name="Export advisory review")).to_be_disabled()
+        page.get_by_label("Individual occurrences").check()
+        expect(page.locator(".file")).to_have_count(1000)
+        large["observations"][0]["location"] = None
+        upload()
+        expect(page.get_by_role("alert")).to_be_visible(timeout=15000)

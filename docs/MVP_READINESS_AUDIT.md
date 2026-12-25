@@ -1,5 +1,11 @@
 # Intentline MVP readiness audit
 
+## Pass 11 decision — internal pilot only
+
+- **Purpose.** 305 summaries expose repetition across 471 observations while preserving source evidence. Review time remains unmeasured.
+- **Functionality.** Search, compare, record and export local proposals. Enforcement still requires a reviewed configuration. The derived badge expectation was missed in a controlled edit.
+- **Perfection.** Public release remains NO-GO pending independent grouping and candidate labels, timed user studies, manual accessibility review and existing governance gates. See [validation](REAL_WORLD_VALIDATION.md).
+
 ## Pass 10 decision — NO-GO for a limited public MVP
 
 Internal discovery trials can proceed. [Coverage results](DETECTION_COVERAGE.md) supersede earlier measurements for this pass. Earlier sections are historical.
