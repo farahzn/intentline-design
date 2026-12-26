@@ -1,0 +1,74 @@
+name: Intentline
+on:
+  workflow_dispatch:
+    inputs:
+      approved_sha:
+        description: "Publish the owner-approved full main commit SHA to GitHub Pages"
+        required: true
+        type: string
+  pull_request:
+  push:
+    branches: [main, feature/pass-10-discovery-engine, feature/pass-11-discovery-intelligence, feature/pass-11-discovery-intelligence-comparison, feature/pass-12-review-reliability, feature/pass-13-product-experience, feature/pass-14-release-validation, feature/pass-15-release-readiness, feature/pass-16-repository-intelligence, feature/pass-17-inconsistency-first, feature/pass-18-experience-refinement, feature/pass-19-scan-reliability, feature/pass-20-github-pages]
+permissions:
+  contents: read
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Require the approved main revision for manual publication
+        if: github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.approved_sha != github.sha)
+        run: exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate study tools and extract the trial build
+        run: |
+          python -m unittest discover -s scripts -p 'test_*.py'
+          python scripts/study_package.py "$RUNNER_TEMP/study.zip"
+          python -m zipfile -e "$RUNNER_TEMP/study.zip" "$RUNNER_TEMP/trial"
+          echo "STUDIO_DIST=$RUNNER_TEMP/trial/dist" >> "$GITHUB_ENV"
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium webkit firefox
+      - name: Studio Chromium
+        run: python apps/studio/smoke.py
+      - name: Studio WebKit
+        run: STUDIO_BROWSER=webkit python apps/studio/smoke.py
+      - name: Studio Firefox
+        run: STUDIO_BROWSER=firefox python apps/studio/smoke.py
+
+      - name: Stage verified Studio for Pages
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ${{ runner.temp }}/trial/dist
+
+  publish:
+    needs: drift
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy approved static site
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

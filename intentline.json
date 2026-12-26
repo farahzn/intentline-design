@@ -1,0 +1,208 @@
+{
+  "tokens": {
+    "--canvas": {
+      "kind": "color",
+      "value": "#ffffff",
+      "role": "canvas"
+    },
+    "--surface": {
+      "kind": "color",
+      "value": "#ffffff",
+      "role": "surface"
+    },
+    "--ink": {
+      "kind": "color",
+      "value": "#152f26",
+      "role": "ink"
+    },
+    "--muted": {
+      "kind": "color",
+      "value": "#516459",
+      "role": "muted"
+    },
+    "--line": {
+      "kind": "color",
+      "value": "#dfe4e1",
+      "role": "line"
+    },
+    "--control": {
+      "kind": "color",
+      "value": "#687a6d",
+      "role": "control"
+    },
+    "--accent": {
+      "kind": "color",
+      "value": "#176346",
+      "role": "accent"
+    },
+    "--hover": {
+      "kind": "color",
+      "value": "#10472f",
+      "role": "hover"
+    },
+    "--selected": {
+      "kind": "color",
+      "value": "#e4f2e7",
+      "role": "selected"
+    },
+    "--subtle": {
+      "kind": "color",
+      "value": "#f6f7f5",
+      "role": "subtle"
+    },
+    "--warning": {
+      "kind": "color",
+      "value": "#854009",
+      "role": "warning"
+    },
+    "--caution": {
+      "kind": "color",
+      "value": "#fff0d9",
+      "role": "caution"
+    },
+    "--code": {
+      "kind": "color",
+      "value": "#142e25",
+      "role": "code"
+    },
+    "--highlight": {
+      "kind": "color",
+      "value": "#abefc5",
+      "role": "highlight"
+    },
+    "--focus": {
+      "kind": "color",
+      "value": "#006645",
+      "role": "focus"
+    },
+    "--contrast": {
+      "kind": "color",
+      "value": "#ffffff",
+      "role": "contrast"
+    },
+    "--info": {
+      "kind": "color",
+      "value": "#234e62",
+      "role": "info"
+    },
+    "--notice": {
+      "kind": "color",
+      "value": "#e6f0f3",
+      "role": "notice"
+    }
+  },
+  "files": {
+    "apps/studio/style.css": [
+      {
+        "selector": ":root",
+        "property": "--canvas",
+        "token": "--canvas"
+      },
+      {
+        "selector": ":root",
+        "property": "--surface",
+        "token": "--surface"
+      },
+      {
+        "selector": ":root",
+        "property": "--ink",
+        "token": "--ink"
+      },
+      {
+        "selector": ":root",
+        "property": "--muted",
+        "token": "--muted"
+      },
+      {
+        "selector": ":root",
+        "property": "--line",
+        "token": "--line"
+      },
+      {
+        "selector": ":root",
+        "property": "--control",
+        "token": "--control"
+      },
+      {
+        "selector": ":root",
+        "property": "--accent",
+        "token": "--accent"
+      },
+      {
+        "selector": ":root",
+        "property": "--hover",
+        "token": "--hover"
+      },
+      {
+        "selector": ":root",
+        "property": "--selected",
+        "token": "--selected"
+      },
+      {
+        "selector": ":root",
+        "property": "--subtle",
+        "token": "--subtle"
+      },
+      {
+        "selector": ":root",
+        "property": "--warning",
+        "token": "--warning"
+      },
+      {
+        "selector": ":root",
+        "property": "--caution",
+        "token": "--caution"
+      },
+      {
+        "selector": ":root",
+        "property": "--code",
+        "token": "--code"
+      },
+      {
+        "selector": ":root",
+        "property": "--highlight",
+        "token": "--highlight"
+      },
+      {
+        "selector": ":root",
+        "property": "--focus",
+        "token": "--focus"
+      },
+      {
+        "selector": ":root",
+        "property": "--contrast",
+        "token": "--contrast"
+      },
+      {
+        "selector": ":root",
+        "property": "--info",
+        "token": "--info"
+      },
+      {
+        "selector": ":root",
+        "property": "--notice",
+        "token": "--notice"
+      },
+      {
+        "selector": "body",
+        "property": "color",
+        "token": "--ink"
+      },
+      {
+        "selector": "body",
+        "property": "background",
+        "token": "--canvas"
+      },
+      {
+        "selector": "button",
+        "property": "color",
+        "token": "--accent"
+      }
+    ]
+  },
+  "baseline": "intentline.baseline.json",
+  "policy": {
+    "visible-drift": "new",
+    "invisible-drift": "new"
+  }
+}
