@@ -10,7 +10,7 @@ def rehearse(browser, url, order):
     external = []
 
     def local_only(route):
-        if route.request.url.startswith(url + "/"):
+        if route.request.url.startswith(url.rstrip("/") + "/"):
             route.continue_()
         else:
             external.append(route.request.url)

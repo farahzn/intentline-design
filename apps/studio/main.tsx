@@ -287,7 +287,7 @@ function Explorer({ report }: { report: typeof sample }) {
           })}
         </details>
       )}
-      <div className="layout">
+      <div className={groups.size === 1 ? "layout single" : "layout"}>
         <section>
           <div className="controls">
             <label>

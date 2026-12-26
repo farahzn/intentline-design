@@ -3,34 +3,40 @@ from integration import exercise, reports, keyboard, discovery, onboarding
 from os import getenv
 from study import rehearse, verify_packaged_imports
 from functools import partial
+from tempfile import TemporaryDirectory
+from shutil import copytree, which
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from shutil import which
 from threading import Thread
 
 from playwright.sync_api import sync_playwright, expect
 
-handler = partial(SimpleHTTPRequestHandler, directory=getenv("STUDIO_DIST") or Path(__file__).parent / "dist")
+# Mount only the shipped files under the Pages project path. Root asset requests must fail.
+site = TemporaryDirectory()
+dist = Path(getenv("STUDIO_DIST") or Path(__file__).parent / "dist")
+copytree(dist, Path(site.name) / "intentline-design")
+handler = partial(SimpleHTTPRequestHandler, directory=site.name)
 with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as pw:
     Thread(target=server.serve_forever, daemon=True).start()
+    origin = f"http://127.0.0.1:{server.server_port}/intentline-design/"
     engine = getenv("STUDIO_BROWSER", "chromium")
     if engine not in ("chromium", "firefox", "webkit"):
         raise ValueError("Unsupported STUDIO_BROWSER")
     executable = which("chromium") if engine == "chromium" and not getenv("GITHUB_ACTIONS") else None
     browser = getattr(pw, engine).launch(executable_path=executable, timeout=60000)
     cli_report, diagnostic = reports()
-    from repository_test import exercise_demo
-    exercise_demo(browser, f"http://127.0.0.1:{server.server_port}")
+    from repository_test import aligned, exercise_demo
+    exercise_demo(browser, origin)
     if engine == "chromium":
         from repository_test import exercise_repository
-        exercise_repository(browser, f"http://127.0.0.1:{server.server_port}")
+        exercise_repository(browser, origin)
     for width in (1280, 375, 320):
         page = browser.new_page(
             has_touch=width < 800,
             is_mobile=width < 800 and engine != "firefox",
             viewport={"width": width, "height": 900},
         )
-        page.goto(f"http://127.0.0.1:{server.server_port}")
+        page.goto(origin)
         page.get_by_role("button", name="Quick guide").click()
         page.get_by_role("button", name="Enforcement sample").click()
         expect(page.locator(".row")).to_have_count(6)
@@ -55,6 +61,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         search = page.get_by_role("searchbox")
         search.fill("Toast.css")
         expect(page.locator(".file")).to_have_count(1)
+        aligned(page.locator("#evidence"), page.locator(".layout"))
         expect(page.locator(".file")).to_contain_text("Toast.css:2:3")
         search.fill("unknown")
         page.get_by_text("Reset filters").click()
@@ -75,10 +82,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         print(f"Passed at {width}px")
     if getenv("STUDIO_DIST"):
         trial = browser.new_page()
-        trial.goto(f"http://127.0.0.1:{server.server_port}")
+        trial.goto(origin)
         verify_packaged_imports(trial, Path(getenv("STUDIO_DIST")).parent / "samples")
         trial.close()
     for order in ("A", "B"):
-        rehearse(browser, f"http://127.0.0.1:{server.server_port}", order)
+        rehearse(browser, origin, order)
     browser.close()
     server.shutdown()
+site.cleanup()

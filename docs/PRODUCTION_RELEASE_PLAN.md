@@ -1,3 +1,5 @@
+> Historical plan. Use the [GitHub Pages release guide](GITHUB_PAGES.md) for v0.1 Beta.
+
 # Pass 18 · Current release plan
 
 Use the [Vercel candidate instructions](VERCEL_DEPLOYMENT.md) for feature/pass-18-experience-refinement. Public deployment requires explicit approval and an eligible plan. The earlier Cloudflare proposal below is historical.

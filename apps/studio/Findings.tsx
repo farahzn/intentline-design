@@ -252,6 +252,7 @@ export function Findings({
     (g) =>
       active === "All" || category(d.observations[g[0]!.index]!) === active,
   );
+  const grid = shown.length + suggestions.length === 1 ? "cards single" : "cards";
   const unsupported = !d.summary.eligible;
   const partial =
     r.issues.length + d.diagnostics.length + d.summary.unsupported > 0;
@@ -321,7 +322,7 @@ export function Findings({
       {shown.length > 0 && (
         <>
           <h2>Confirmed · {shown.length}</h2>
-          <div className="cards">
+          <div className={grid}>
             {shown.slice(0, limit).map((items, i) => (
               <Card
                 key={active + i}
@@ -336,7 +337,7 @@ export function Findings({
       {suggestions.length > 0 && (
         <>
           <h2>Needs review · {suggestions.length}</h2>
-          <div className="cards">
+          <div className={grid}>
             {suggestions.slice(0, limit).map((list) => {
               const items = list.map((l) => d.observations[l.index]!);
               return (

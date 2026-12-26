@@ -15,7 +15,11 @@ def verify(browser, origin):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     response = page.goto(origin)
-    assert response.ok and "worker-src 'self'" in response.headers["content-security-policy"]
+    assert response.ok
+    policy = response.headers.get("content-security-policy") or page.locator(
+        'meta[http-equiv="Content-Security-Policy"]'
+    ).get_attribute("content")
+    assert "worker-src 'self'" in policy
     url = "https://github.com/farahzn/recruiter-intelligence-workspace"
     field = page.get_by_label("Public GitHub repository")
     field.fill(url)

@@ -188,6 +188,10 @@ p,
   flex-wrap: wrap;
   margin-bottom: 26px;
 }
+.cards.single,
+.layout.single {
+  grid-template-columns: minmax(0, 1fr);
+}
 .layout {
   display: grid;
   grid-template-columns: 39% 1fr;

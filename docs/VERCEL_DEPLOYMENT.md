@@ -1,3 +1,5 @@
+> Historical plan. Use the [GitHub Pages release guide](GITHUB_PAGES.md) for v0.1 Beta.
+
 # Intentline · Standalone beta
 
 The build is static. A visitor opens one HTTPS origin in a current browser. No visitor account, extension, installation or API key is required. GitHub public analysis runs on the visitor's device. The hosting provider sees asset requests. GitHub receives the public repository requests. A demo works without contacting GitHub. No shared quota proxy, backend, database, model or preview service is involved.

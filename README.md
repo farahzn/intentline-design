@@ -1,16 +1,20 @@
 # Intentline
 
+## Pass 20 · v0.1 Beta candidate
+
+[GitHub Pages deployment and verification](docs/GITHUB_PAGES.md) is the current release guide. Public deployment requires separate owner approval.
+
 ## Pass 19 · Reliable retrieval and a saved real example
 
 See [live measurements](docs/PASS_19_VALIDATION.md) and [retrieval limits](docs/GITHUB_INTEGRATION.md).
 
 ## Pass 18 · Review and resolve
 
-Use the [walkthrough](docs/OWNER_QUICK_START.md), [results and scope](docs/PASS_18_VALIDATION.md) and [Vercel settings](docs/VERCEL_DEPLOYMENT.md).
+Use the [walkthrough](docs/OWNER_QUICK_START.md), [results and scope](docs/PASS_18_VALIDATION.md) and [Pages settings](docs/GITHUB_PAGES.md).
 
 ## Pass 17 · Find inconsistencies
 
-Choose **Explore real example** or analyze a public URL. Review confirmed and potential findings, then open **Discovery report** for technical detail. See [validation](docs/PASS_17_VALIDATION.md) and [standalone Vercel instructions](docs/VERCEL_DEPLOYMENT.md). Build the static archive after a clean build with `python3 scripts/package_beta.py /tmp/Intentline-beta.zip` using an unused output path.
+Choose **Explore real example** or analyze a public URL. Review confirmed and potential findings, then open **Discovery report** for technical detail. See [validation](docs/PASS_17_VALIDATION.md) and [GitHub Pages instructions](docs/GITHUB_PAGES.md).
 
 ## Analyze a public GitHub repository
 

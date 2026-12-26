@@ -6,6 +6,11 @@ def blob(data):
 from playwright.sync_api import expect
 
 
+def aligned(card, container):
+    a, b = card.bounding_box(), container.bounding_box()
+    assert abs(a["x"] - b["x"]) < 1 and abs(a["width"] - b["width"]) < 1, (a, b)
+
+
 def exercise_repository(browser, origin):
     page = browser.new_page()
     page.set_default_timeout(12000)
@@ -114,6 +119,7 @@ def exercise_repository(browser, origin):
         field.press("Enter")
         card = page.locator(".finding")
         card.get_by_text("Preview fix",exact=True).click()
+        aligned(card, page.locator(".results"))
         if not with_tokens:
             expect(card.get_by_role("button", name="Copy fix")).to_have_count(0)
             expect(card).to_contain_text("could not be verified")
@@ -164,12 +170,21 @@ def exercise_demo(browser, origin):
     card.get_by_text("Preview fix",exact=True).click()
     card.get_by_text("I verified the intended change across themes").click()
     expect(card.locator(".correction pre").last).to_have_text("color: var(--accent);")
-    page.goto(origin+"/#synthetic-test")
+    for width in (320, 1280):
+        page.set_viewport_size({"width":width,"height":800})
+        aligned(card, page.locator(".results .warning"))
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        assert card.locator(".correction pre").last.bounding_box()["width"] > width * 0.5
+    page.goto(origin.rstrip("/")+"/#synthetic-test")
     page.reload()
     page.get_by_role("button", name="Explore synthetic demo").press("Enter")
     expect(page.locator(".finding")).to_have_count(5, timeout=25000)
     expect(page.locator(".results .warning:visible")).to_have_count(0)
     expect(page.locator(".overview")).to_be_hidden()
+    left, right = [page.locator(".finding").nth(i).bounding_box() for i in range(2)]
+    assert left["x"] < right["x"] and left["y"] == right["y"]
+    page.set_viewport_size({"width":320,"height":800})
+    assert page.locator(".finding").nth(1).bounding_box()["y"] > page.locator(".finding").first.bounding_box()["y"]
     page.get_by_role("button",name="Spacing",exact=True).press("Enter")
     expect(page.locator(".finding")).to_have_count(2)
     page.get_by_role("button",name="All",exact=True).press("Enter")
