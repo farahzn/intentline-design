@@ -1,6 +1,6 @@
 # Public GitHub analysis
 
-Studio uses a dedicated module worker for each scan. Paste an HTTPS github.com owner/project URL, optionally ending in .git or a slash. Branch names belong in the separate field. No query strings, credentials, repository subpages, enterprise hosts or SSH remotes. Exclusions accept up to 20 comma-separated, case-sensitive paths relative to root, including descendants of a named folder. They are literal paths, without globs.
+Studio uses a dedicated module worker for each scan. Paste a github.com owner/project URL. HTTPS is assumed when omitted. Copied branch links and README anchors are supported. See [accepted formats](PASS_17_VALIDATION.md). Exclusions accept up to 20 comma-separated, case-sensitive paths relative to root, including descendants of a named folder. They are literal paths, without globs.
 
 ## Request sequence and limits
 

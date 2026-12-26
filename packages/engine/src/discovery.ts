@@ -17,6 +17,12 @@ function identity(raw: string) {
   return parsed ? JSON.stringify([kind, parsed.value, parsed.unit]) : undefined;
 }
 export function discover(sources: readonly Source[]) {
+  return inspect(sources).report;
+}
+// Keep the public discovery report stable. Collect conventions from resolved uses,
+// including those which correctly use a token and therefore emit no observation.
+export function inspect(sources: readonly Source[]) {
+  const peers = new Map<string, Set<string>>();
   const definitions = new Map<string, Usage>();
   const ambiguous = new Set<string>();
   const usages: Usage[] = [];
@@ -186,6 +192,17 @@ export function discover(sources: readonly Source[]) {
         continue;
       }
       file.analyzed++;
+      if (
+        simpleReference &&
+        u.location.fileName.endsWith(".css") &&
+        (length || isColor)
+      ) {
+        const id = reference.exec(u.value.trim())![1]!;
+        const key = JSON.stringify([property, id, u.context ?? []]);
+        const selectors = peers.get(key) ?? new Set<string>();
+        selectors.add(u.selector);
+        peers.set(key, selectors);
+      }
       if (simpleReference || calculated) continue;
       const candidates = [
         ...new Set(parts.flatMap((v) => index.get(identity(v)!) ?? [])),
@@ -204,17 +221,73 @@ export function discover(sources: readonly Source[]) {
   const counts = files.map(({ start, end, ...file }) => file);
   const sum = (key: "declarations" | "eligible" | "analyzed" | "unsupported") =>
     counts.reduce((n, f) => n + f[key], 0);
+  // A repeated exact color in the defining stylesheet is stronger evidence
+  // than one coincidental equality. Keep this distinct from observed token use.
+  const repetitions = new Map<string, Set<string>>();
+  function scope(o: (typeof observations)[number]) {
+    return JSON.stringify([
+      o.location.fileName,
+      o.context ?? [],
+      o.property,
+      o.candidates[0],
+    ]);
+  }
+  for (const o of observations) {
+    if (
+      o.candidates.length !== 1 ||
+      !o.value.startsWith("#") ||
+      definitions.get(o.candidates[0]!)?.location.fileName !==
+        o.location.fileName
+    )
+      continue;
+    const key = scope(o);
+    const set = repetitions.get(key) ?? new Set<string>();
+    set.add(o.selector);
+    repetitions.set(key, set);
+  }
+  const leads = observations.flatMap<{
+    index: number;
+    peers: number;
+    repeated: boolean;
+  }>((o, index) => {
+    if (o.reason === "unknown-reference" && reference.test(o.value.trim()))
+      return [{ index, peers: 0, repeated: false }];
+    if (
+      o.reason !== "literal-token-match" ||
+      !o.location.fileName.endsWith(".css") ||
+      o.candidates.length !== 1 ||
+      !identity(o.value.trim()) ||
+      parseFloat(o.value) === 0
+    )
+      return [];
+    const selectors = peers.get(
+      JSON.stringify([
+        o.property.toLowerCase(),
+        o.candidates[0],
+        o.context ?? [],
+      ]),
+    );
+    const count = selectors
+      ? selectors.size - Number(selectors.has(o.selector))
+      : 0;
+    if (count >= 2) return [{ index, peers: count, repeated: false }];
+    const literals = repetitions.get(scope(o))?.size ?? 0;
+    return literals >= 3 ? [{ index, peers: literals, repeated: true }] : [];
+  });
   return {
-    mode: "discovery" as const,
-    files: counts,
-    tokens,
-    observations,
-    diagnostics,
-    summary: {
-      declarations: sum("declarations"),
-      eligible: sum("eligible"),
-      analyzed: sum("analyzed"),
-      unsupported: sum("unsupported"),
+    leads,
+    report: {
+      mode: "discovery" as const,
+      files: counts,
+      tokens,
+      observations,
+      diagnostics,
+      summary: {
+        declarations: sum("declarations"),
+        eligible: sum("eligible"),
+        analyzed: sum("analyzed"),
+        unsupported: sum("unsupported"),
+      },
     },
   };
 }

@@ -1,3 +1,7 @@
+# Pass 17 · Current release plan
+
+Use the [Vercel candidate instructions](VERCEL_DEPLOYMENT.md) for feature/pass-17-inconsistency-first. Public deployment requires explicit approval and an eligible plan. The earlier Cloudflare proposal below is historical.
+
 # Pass 16 · Release plan
 
 **Controlled trial GO. Public MVP NO-GO.** Use the [owner instructions](OWNER_QUICK_START.md) and [readiness assessment](FINAL_READINESS_REPORT.md). Keep the first trial local with synthetic data. Never collect actual repositories or individual notes in the public project.

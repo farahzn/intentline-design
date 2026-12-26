@@ -166,17 +166,28 @@ function Source({
 }
 
 export function DiscoveryList({
+  exceptions,
   report,
   dirty,
 }: {
   report: Discovery;
   dirty: { current: boolean };
+  exceptions?: (values: Set<number>) => void;
 }) {
   const patterns = useMemo(() => reviewPatterns(report), [report]);
   const [query, search] = useState(""),
     [priority, filter] = useState("All"),
     [view, switchView] = useState("Patterns");
   const [decisions, record] = useState(new Map<number, Decision>());
+  useEffect(() => {
+    exceptions?.(
+      new Set(
+        [...decisions]
+          .filter(([, d]) => d.action === "exception")
+          .map(([i]) => i),
+      ),
+    );
+  }, [decisions, exceptions]);
   const [drafts, setDrafts] = useState(new Map<number, Draft>());
   const [message, announce] = useState("");
   const input = useRef<HTMLInputElement>(null);

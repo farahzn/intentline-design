@@ -17,7 +17,7 @@ import {
 import { reviewPatterns } from "@intentline/engine/review";
 import type { Location } from "@intentline/engine";
 import type { Result } from "./analysis.worker";
-import { permalink, repository } from "./github";
+import { permalink, target } from "./github";
 
 export const Live = createContext<Result | null>(null);
 
@@ -46,16 +46,17 @@ export function Entry({
     },
     [],
   );
-  function run() {
+  const [name, setName] = useState("");
+  function run(demo = false) {
     fail("");
     try {
-      repository(url);
+      setName(demo ? "Market · Synthetic demo" : target(url).repo);
       const worker = new Worker(
         new URL("./analysis.worker.ts", import.meta.url),
         { type: "module" },
       );
       pending.current = worker;
-      progress("Starting analysis…");
+      progress(demo ? "Opening the sample project" : "Connecting to GitHub");
       const timeout = setTimeout(() => {
         if (pending.current === worker) {
           stop();
@@ -74,7 +75,7 @@ export function Entry({
       worker.onmessage = ({ data }) => {
         if (pending.current !== worker) return;
         if (data.stage) {
-          progress(data.stage + " · " + data.requests + " requests started");
+          progress(data.stage);
           return;
         }
         clearTimeout(timeout);
@@ -82,21 +83,45 @@ export function Entry({
         if (data.result) done(data.result);
         else fail(data.error);
       };
-      worker.postMessage({ url, branch, exclusions });
+      worker.postMessage({ url, branch, exclusions, demo });
     } catch (e) {
       stop();
       fail(e instanceof Error ? e.message : "Unable to start analysis.");
     }
   }
+  if (stage)
+    return (
+      <div className="landing scanning">
+        <div className="scanner" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <h1>Analyzing {name}</h1>
+        <p role="status">{stage}</p>
+        <button
+          autoFocus
+          className="try"
+          onClick={() => {
+            stop();
+            fail("Analysis canceled. Your settings are ready to retry.");
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    );
   return (
     <div className="landing">
       <div className="eyebrow">
         <FolderGit2 size={17} /> Repository analysis
       </div>
-      <h1>Find design drift in your code.</h1>
+      <h1>Find design inconsistencies.</h1>
       <p>
-        Explore repeated colors, spacing and token use. Check evidence against
-        your design rules and go straight to the source.
+        Compare colors, spacing and token choices. See what needs attention and
+        jump straight to the code.
       </p>
       <form
         onSubmit={(e) => {
@@ -112,37 +137,27 @@ export function Entry({
               aria-label="Public GitHub repository"
               placeholder="https://github.com/owner/project"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              disabled={!!stage}
+              onChange={(e) => {
+                setName("");
+                setUrl(e.target.value);
+              }}
+
               required
               maxLength={256}
               autoComplete="off"
               spellCheck={false}
             />
           </label>
-          {stage ? (
-            <button
-              type="button"
-              className="import"
-              onClick={(event) => {
-                event.preventDefault();
-                stop();
-                fail("Analysis canceled. Your settings are ready to retry.");
-              }}
-            >
-              Cancel
-            </button>
-          ) : (
-            <button className="import" type="submit">
-              Analyze repository <ArrowRight size={17} />
-            </button>
-          )}
+          <button className="import" type="submit">
+            Analyze repository <ArrowRight size={17} />
+          </button>
         </div>
         <div className="exampleUrl">
           <button
             type="button"
-            disabled={!!stage}
+
             onClick={() => {
+              setName("");
               setUrl("https://github.com/kevquirk/simple.css");
               setBranch("");
               exclude("");
@@ -162,7 +177,7 @@ export function Entry({
             <input
               placeholder="Repository default"
               value={branch}
-              disabled={!!stage}
+
               maxLength={200}
               onChange={(e) => setBranch(e.target.value)}
             />
@@ -173,7 +188,7 @@ export function Entry({
               placeholder="docs, examples, src/old.css"
               maxLength={512}
               value={exclusions}
-              disabled={!!stage}
+
               onChange={(e) => exclude(e.target.value)}
             />
           </label>
@@ -182,11 +197,14 @@ export function Entry({
             paths from the repository root.
           </p>
         </details>
-        {stage && <p role="status">{stage}</p>}
+
         {error && (
           <div role="alert">
             {error}
-            <button type="button" onClick={run}>
+            <button
+              type="button"
+              onClick={() => run(name === "Market · Synthetic demo")}
+            >
               Retry
             </button>
           </div>
@@ -195,18 +213,16 @@ export function Entry({
           <ShieldCheck size={18} />{" "}
           <span>
             Public CSS and static TS/TSX styles only. Your browser contacts
-            GitHub directly and analyzes up to 32 files locally. No sign-in.
+            GitHub directly. No sign-in.
           </span>
         </div>
       </form>
       <div className="examples">
-        <span>Explore a sample</span>
-        <button disabled={!!stage} onClick={() => sample(false)}>
-          Enforcement sample
+        <button className="demo" onClick={() => run(true)}>
+          Explore synthetic demo <ArrowRight size={16} />
         </button>
-        <button disabled={!!stage} onClick={() => sample(true)}>
-          Discovery sample
-        </button>
+        <button onClick={() => sample(false)}>Enforcement sample</button>
+        <button onClick={() => sample(true)}>Discovery sample</button>
       </div>
     </div>
   );
@@ -221,6 +237,7 @@ export function Overview({
   tab: string;
   choose: (s: string) => void;
 }) {
+  const [inventory, showInventory] = useState(false);
   const d = r.discovery;
   const patterns = useMemo(() => reviewPatterns(d), [d]);
   const potential = r.counts.potential;
@@ -334,7 +351,50 @@ export function Overview({
           token to copy a change. Previews compare values only.
         </p>
       )}
+      <details onToggle={(e) => showInventory(e.currentTarget.open)}>
+        <summary>Token inventory · {d.tokens.length}</summary>
+        {inventory &&
+          d.tokens.map((t) => (
+            <div key={t.name}>
+              <code>{t.name}</code> · {"value" in t ? t.value : t.reason}{" "}
+              <SourceLink location={t.location} />
+            </div>
+          ))}
+      </details>
+      {!r.commit && (
+        <p>
+          The demo uses the correct spacing in .total and .panel. The partner
+          logo keeps its approved custom color.
+        </p>
+      )}
       <div className="examples">
+        <button
+          onClick={() => {
+            const { excerpts, ...data } = r;
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(
+              new Blob(
+                [
+                  JSON.stringify({
+                    ...data,
+                    mode: "repository-analysis",
+                    limitations: [
+                      "Static CSS and limited static TS/TSX only",
+                      "No cascade or runtime evaluation",
+                      "Review may be clipped to 1000 observations",
+                    ],
+                  }),
+                ],
+                { type: "application/json" },
+              ),
+            );
+            link.download = "intentline-report.json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+          }}
+        >
+          Export report
+        </button>
         <button
           aria-pressed={tab === "review"}
           onClick={() => choose("review")}
@@ -359,14 +419,16 @@ export function SourceLink({ location }: { location: Location }) {
   return (
     <div className="origin">
       {excerpt !== undefined && <pre>{excerpt}</pre>}
-      <a
-        href={permalink(r.repo, r.commit, location.fileName, location.line)}
-        target="_blank"
-        rel="noopener noreferrer"
-        referrerPolicy="no-referrer"
-      >
-        View source on GitHub <ExternalLink size={14} />
-      </a>
+      {r.commit && (
+        <a
+          href={permalink(r.repo, r.commit, location.fileName, location.line)}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+        >
+          View source on GitHub <ExternalLink size={14} />
+        </a>
+      )}
     </div>
   );
 }
@@ -397,7 +459,7 @@ export function Fix({
       </strong>
       <p>
         {manual
-          ? "Verify the token’s role and theme behavior. This suggestion uses your recorded choice."
+          ? "Verify the token’s role and theme behavior. This draft uses your selection."
           : "Check the token’s scope before applying this change."}{" "}
         Preserve any existing !important flag.
       </p>

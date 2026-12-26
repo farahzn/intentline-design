@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "apps/studio/dist"
-REQUIRED = {"index.html", "Manrope-LICENSE.txt", "IBM-Plex-Mono-LICENSE.txt"}
+REQUIRED = {"index.html", "Manrope-LICENSE.txt", "IBM-Plex-Mono-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"}
 
 
 def digest(data):

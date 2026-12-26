@@ -1,15 +1,14 @@
-# Start in your browser · Pass 16
+# Intentline · Owner walkthrough
 
-Open the private Studio preview provided with this build. You need a current browser with JavaScript and internet access for public scans. No installation, account, keys or report download.
+Open the Studio URL in a current browser. Visitors need no installation or account.
 
-1. Paste **https://github.com/farahzn/recruiter-intelligence-workspace** into **Public GitHub repository**. Leave the branch blank. Choose **Analyze repository**. For a smaller test use **Use a public example** then analyze.
-2. Check the commit, parsed files, unresolved counts and skipped items. A partial result covers only the displayed scope. GitHub may limit repeated attempts. Use **Cancel** to stop or **Retry** after correcting a problem.
-3. In **Discovery review**, search for `--wash`. At revision cc3d68c, open the background #fafafa pattern and its file. Compare the values and choose **View source on GitHub**. Return to Studio. An equal color cannot prove intent.
-4. Only when you can justify the role, enter a rationale, choose a proposed token, select **Propose expectation**, then **Copy fix**. For practice use a test rationale, paste into a scratch note and clear the decision. No code is changed. Unsupported matches have no correction.
-5. Export recorded reviews before leaving. To **Restore review**, rerun the same scope on the same branch and commit. A moving branch may prevent recovery. A review export is not a standalone scan.
-6. For confirmed findings choose **Inconsistency explorer** on a configured project. To see cross-theme evidence without a project, choose **Analyze another repository**, then **Enforcement sample**, **Invisible**, and the final row. Check the recommended token. **Import report** remains in the header.
+1. Select **Explore synthetic demo**. Compare the checkout and save button colors, open **View source** to see both locations and preview the proposed fix. Inspect the caption's different text and border roles in Dark. The icon correction supports **Copy fix**. Paste it into a scratch note.
+2. Select **Analyze another repository** and paste https://github.com/farahzn/recruiter-intelligence-workspace. Select **Analyze repository**. Use **Cancel** to stop. If GitHub limits requests, wait for reset or explore the demo.
+3. At revision cc3d68c the background card groups four occurrences. Open **View source on GitHub** and compare the pinned declaration. **Preview fix** lets you copy a draft only after checking whether --wash should control the color across themes. No files change.
+4. **Discovery report** shows scope, skipped work, tokens and observations. **Export report** downloads a JSON snapshot. **Import report** opens its discovery section for review, without recreating the live cards or GitHub links. The existing 1 MiB and 1,000-row import limits apply, so large exports may be inspection-only.
+5. Record a decision under **Discovery review**, then **Export review** separately. Restore it with the matching discovery report or an identical rescan. Save before switching repositories. Use **Back to findings** to return without losing decisions.
 
-For Intentline itself, use https://github.com/farahzn/intentline-design and enter `feature/pass-15-release-readiness` under **Branch and exclusions** to reproduce the measured scan. The tested default branch has no supported files.
+For a small scan use https://github.com/necolas/normalize.css. A partial result without cards is not proof of full consistency. For Intentline itself use https://github.com/farahzn/intentline-design/tree/feature/pass-15-release-readiness. The tested default branch has no supported files.
 
 ## Earlier offline trial and optional CLI
 

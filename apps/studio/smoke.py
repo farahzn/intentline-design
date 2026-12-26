@@ -19,6 +19,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     executable = which("chromium") if engine == "chromium" and not getenv("GITHUB_ACTIONS") else None
     browser = getattr(pw, engine).launch(executable_path=executable, timeout=60000)
     cli_report, diagnostic = reports()
+    from repository_test import exercise_demo
+    exercise_demo(browser, f"http://127.0.0.1:{server.server_port}")
     if engine == "chromium":
         from repository_test import exercise_repository
         exercise_repository(browser, f"http://127.0.0.1:{server.server_port}")

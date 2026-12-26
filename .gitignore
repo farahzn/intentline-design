@@ -158,3 +158,5 @@ vite.config.ts.timestamp-*
 /apps/studio/sample.json
 __pycache__/
 /apps/studio/discovery-sample.json
+
+.vercel/

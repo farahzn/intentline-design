@@ -198,3 +198,43 @@ test("typed style constants are parsed without evaluating TS", () => {
   );
   assert.equal(r.summary.unsupported, 1);
 });
+
+test("review leads require an unresolved reference or a repeated same-property convention", async () => {
+  const { inspect } = await import("@intentline/engine");
+  const scan = (source) => inspect([{ fileName: "test.css", source }]);
+  const base =
+    ":root{--a:8px;--zero:0px}.one{gap:var(--a);margin:var(--zero)}.two{gap:var(--a);margin:var(--zero)}";
+  const { leads, report } = scan(
+    base +
+      ".card{gap:8px;margin:0px;padding:8px;color:var(--missing);padding:calc(1em + 2px)}",
+  );
+  assert.deepEqual(
+    leads.map((l) => [report.observations[l.index].property, l.peers]),
+    [
+      ["gap", 2],
+      ["color", 0],
+    ],
+  );
+  for (const css of [
+    base + "@media print{.card{gap:8px}}",
+    base + ":root{--b:8px}.card{gap:8px}",
+    base + ".one{gap:8px}",
+    base + ".card{gap:8px 3px}",
+  ])
+    assert.equal(scan(css).leads.length, 0);
+});
+
+test("repeated color evidence stays within its stylesheet and context", async () => {
+  const { inspect } = await import("@intentline/engine");
+  const source =
+    ":root{--wash:#fafafa}.a{background:#fafafa}.b{background:#fafafa}";
+  const scan = (css) =>
+    inspect([{ fileName: "card.css", source: source + css }]).leads;
+  assert.equal(
+    scan(".c{background:#fafafa}").filter((l) => l.repeated).length,
+    3,
+  );
+  assert.equal(scan("@media print{.c{background:#fafafa}}").length, 0);
+  assert.equal(scan(".a{background:#fafafa}").length, 0);
+  assert.equal(scan(".c{color:#fafafa}").length, 0);
+});

@@ -1,3 +1,7 @@
+# Pass 17 · Standalone candidate
+
+**Owner evaluation GO. Public release on hold.** See the [Pass 17 evidence](PASS_17_VALIDATION.md) and [approval gates](VERCEL_DEPLOYMENT.md). Prior assessments below are historical.
+
 # Pass 16 · Browser evaluation
 
 **GO for supervised owner evaluation of small public repositories. NO-GO for public MVP.** Candidate `feature/pass-16-repository-intelligence` descends from d1eb693. See [measurements](REPOSITORY_ANALYSIS.md), [security](SECURITY_MODEL.md) and [branch workflow](https://github.com/farahzn/intentline-design/actions/workflows/intentline.yml?query=branch%3Afeature%2Fpass-16-repository-intelligence). Match the delivered commit to its run before distribution.

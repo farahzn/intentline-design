@@ -118,3 +118,29 @@ for (const [name, responses, reason, input] of [
     stub(t, ...responses);
     await assert.rejects(run(input), reason);
   });
+
+test("accept copied branch links and normalize only supported public URLs", async (t) => {
+  const { target } = await import("../apps/studio/github.ts");
+  assert.deepEqual(target("www.github.com/acme/demo.git#readme"), {
+    repo: "acme/demo",
+    branch: "",
+  });
+  assert.equal(
+    target("github.com/tree/project?tab=readme-ov-file").repo,
+    "tree/project",
+  );
+  for (const bad of [
+    url + "/tree/../secret",
+    url + "/tree/%2E%2E",
+    url + "/tree/feature?token=x",
+    url + "/blob/file.css",
+  ])
+    assert.throws(() => target(bad));
+  const calls = stub(t, meta, branch, tree, blob);
+  await assert.rejects(
+    run({ url: url + "/tree/main", branch: "another" }),
+    /disagree/,
+  );
+  await run({ url: url + "/tree/feat/test" });
+  assert.ok(calls[1][0].endsWith("/branches/feat%2Ftest"));
+});

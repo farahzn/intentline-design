@@ -1,4 +1,5 @@
-import { analyzeCss, discover } from "@intentline/engine";
+import { demo } from "./demo";
+import { analyzeCss, inspect } from "@intentline/engine";
 import { visit } from "jsonc-parser";
 import { z } from "zod";
 import { retrieve, ScanError, type Input } from "./github";
@@ -78,12 +79,13 @@ function fitsReport(data: unknown) {
   }
   return visitValue(data) && JSON.stringify(data).length <= 3000000;
 }
-async function scan(input: Input) {
+async function scan(input: Input & { demo?: boolean }) {
   const start = performance.now();
-  const { sources, config, ...meta } = await retrieve(
-    input,
-    (stage, requests) => self.postMessage({ stage, requests }),
-  );
+  const { sources, config, ...meta } = input.demo
+    ? demo()
+    : await retrieve(input, (stage, requests) =>
+        self.postMessage({ stage, requests }),
+      );
   for (const { source } of sources) {
     let depth = 0;
     for (const c of source) {
@@ -94,8 +96,10 @@ async function scan(input: Input) {
       if (c === "}") depth = Math.max(0, depth - 1);
     }
   }
+  const { report, leads } = inspect(sources);
+  self.postMessage({ stage: "Looking for inconsistencies" });
   const discovery = {
-    ...discover(sources),
+    ...report,
     repository: { repo: meta.repo, commit: meta.commit, branch: meta.branch },
   };
 
@@ -110,6 +114,7 @@ async function scan(input: Input) {
     if ("value" in t && /^[+-]?(?:\d*\.)?\d+(px|rem|em)$/i.test(t.value))
       tokenKinds.lengths++;
   }
+  const governed = new Set<string>();
   const checks: ReturnType<typeof analyzeCss>[] = [];
   let themes = {},
     configured = false;
@@ -133,6 +138,8 @@ async function scan(input: Input) {
           issues.push("Configured CSS file unavailable: " + fileName);
           continue;
         }
+        for (const e of expectations)
+          governed.add(JSON.stringify([fileName, e.selector, e.property]));
         for (const [setting, values] of [
           ["", c.tokens] as const,
           ...Object.entries(c.settings ?? {}),
@@ -161,6 +168,7 @@ async function scan(input: Input) {
     diagnostics: checks.flatMap((c) => c.diagnostics),
     findings: checks.flatMap((c) => c.findings),
   };
+  self.postMessage({ stage: "Preparing findings" });
   const total = discovery.observations.length;
   const counts = {
     potential: discovery.observations.filter((o) => o.level === "potential")
@@ -203,6 +211,16 @@ async function scan(input: Input) {
   }
   return {
     ...meta,
+    leads: leads.filter((l) => {
+      const row = discovery.observations[l.index];
+      return (
+        row &&
+        (row.reason === "unknown-reference" ||
+          !governed.has(
+            JSON.stringify([row.location.fileName, row.selector, row.property]),
+          ))
+      );
+    }),
     issues,
     configured,
     tokenKinds,

@@ -14,6 +14,29 @@ const entry = z.object({
   path: z.string(),
   size: z.number().int().nonnegative().optional(),
 });
+// Normalize copied GitHub links without following redirects or forwarding query data.
+export function target(input: string) {
+  const url = input
+    .trim()
+    .replace(/^(?:https:\/\/)?(?:www\.)?github\.com\//i, "https://github.com/")
+    .replace(/(?:\?tab=readme-ov-file)?(?:#[\w-]+)?$/, "");
+  const match = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/tree\/(.*)$/i.exec(
+    url,
+  );
+  const base = match?.[1] ?? url;
+  const repo = repository(base!);
+  let branch = "";
+  if (match) {
+    try {
+      branch = decodeURIComponent(match[2]!.replace(/\/$/, ""));
+    } catch {
+      throw new ScanError("Invalid branch encoding.");
+    }
+    if (!pathOK(branch) || /[~^:?*\s\[]/.test(branch) || branch.includes(".."))
+      throw new ScanError("Enter a valid branch name.");
+  }
+  return { repo, branch };
+}
 export function repository(url: string) {
   const m =
     /^https:\/\/github\.com\/([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_.-]{1,100})\/?$/i.exec(
@@ -67,13 +90,27 @@ async function read(path: string, max: number) {
       "GitHub could not be reached. Check the connection and retry.",
     );
   }
-  if ([403, 429].includes(response.status))
+  if (
+    response.status === 429 ||
+    (response.status === 403 &&
+      response.headers.get("x-ratelimit-remaining") === "0")
+  ) {
+    const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
+    throw new ScanError(
+      "GitHub’s shared anonymous request limit was reached. " +
+        (reset > Date.now() && reset < Date.now() + 86400000
+          ? "Try again after " + new Date(reset).toLocaleTimeString() + "."
+          : "Wait before retrying.") +
+        " The demo still works.",
+    );
+  }
+  if (response.status === 403)
     throw new ScanError(
       "GitHub denied access or reached its anonymous request limit. Wait before retrying.",
     );
   if (response.status === 404)
     throw new ScanError(
-      "Repository or branch unavailable. Check spelling and public access. Use the local CLI for private repositories.",
+      "Repository or branch unavailable. Check public access and use a repository or branch link, without a folder path. Use the local CLI for private repositories.",
     );
   if (!response.ok || !response.body)
     throw new ScanError(
@@ -98,7 +135,11 @@ async function read(path: string, max: number) {
   return JSON.parse(text + decoder.decode()) as unknown;
 }
 export async function retrieve(input: Input, update: Progress) {
-  const repo = repository(input.url);
+  const { repo, branch: linked } = target(input.url);
+  if (linked && input.branch.trim() && linked !== input.branch.trim())
+    throw new ScanError(
+      "The link and branch field disagree. Clear one and retry.",
+    );
   const excluded = input.exclusions
     .split(",")
     .map((x) => x.trim().replace(/\/$/, ""))
@@ -119,12 +160,12 @@ export async function retrieve(input: Input, update: Progress) {
       full_name: z.string(),
       default_branch: z.string(),
     })
-    .parse(await get("Checking public access", ""));
+    .parse(await get("Connecting to GitHub", ""));
   if (meta.private || meta.full_name.toLowerCase() !== repo.toLowerCase())
     throw new ScanError(
       "Only public repositories at their current URL can be analyzed.",
     );
-  const branch = input.branch.trim() || meta.default_branch;
+  const branch = linked || input.branch.trim() || meta.default_branch;
   if (
     !pathOK(branch) ||
     branch.length > 200 ||
@@ -238,7 +279,7 @@ export async function retrieve(input: Input, update: Progress) {
       else if (f.fileName === "intentline.json") config = f.source;
       else sources.push({ fileName: f.fileName, source: f.source });
   }
-  update("Parsing CSS and static styles", requests);
+  update("Understanding design tokens", requests);
   return {
     repo,
     branch,

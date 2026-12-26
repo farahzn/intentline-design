@@ -1,3 +1,4 @@
+import { Findings } from "./Findings";
 import { Entry, Overview, SourceLink, Fix, Live } from "./Repository";
 import type { Result } from "./analysis.worker";
 import { DiscoveryList } from "./Review";
@@ -156,6 +157,19 @@ function Preview({ item, themes }: { item: Item; themes: Themes }) {
           property={item.property}
         />
       )}
+      {level === "review" &&
+        /^--[a-zA-Z_][\w-]*$/.test(item.token) &&
+        !item.observed.startsWith("calc(") && (
+          <details>
+            <summary>I verified the intended change across themes</summary>
+            <Fix
+              manual
+              property={item.property}
+              value={item.observed}
+              token={item.token}
+            />
+          </details>
+        )}
       <h3>
         <Layers size={18} />
         Cross-theme fix preview
@@ -553,6 +567,42 @@ const discoverySchema = z.object({
       ),
   ),
 });
+const snapshotSchema = discoverySchema.extend({
+  repository: z
+    .object({ repo: str, branch: str, commit: z.string() })
+    .optional(),
+  files: z.array(
+    z.object({
+      fileName: str,
+      eligible: count.optional(),
+      analyzed: count.optional(),
+      unsupported: count.optional(),
+      declarations: count.optional(),
+    }),
+  ),
+  tokens: z.array(
+    z.object({
+      name: str,
+      location: base.shape.location.optional(),
+      value: z.string().optional(),
+      reason: str.optional(),
+      kind: z.enum(["color", "length"]).optional(),
+      role: str.optional(),
+      settings: z
+        .record(str, str)
+        .refine((s) => Object.keys(s).length <= 20)
+        .optional(),
+    }),
+  ),
+  diagnostics: z.array(
+    z.object({
+      fileName: str,
+      reason: str,
+      line: count.optional(),
+      column: count.optional(),
+    }),
+  ),
+});
 export type Discovery = z.infer<typeof discoverySchema>;
 const discoverySample = discoverySchema.parse(JSON.parse(discoveryRaw));
 function Guide() {
@@ -571,9 +621,9 @@ function Guide() {
         <h3>Analyze public code</h3>
         <p>
           Paste a public GitHub URL. Choose a branch if the default has no
-          styles. Open a pattern and a source location. For an exact match,
-          check its meaning, choose a token and record a rationale to copy your
-          proposed CSS. Review changes in your editor.
+          styles. Open View source on a finding and Preview fix to check the
+          change. Discovery report contains the full review and export controls.
+          Explore synthetic demo works without GitHub.
         </p>
         <h3>Check an expectation</h3>
         <p>
@@ -605,6 +655,8 @@ function Guide() {
   );
 }
 function App() {
+  const [exceptions, setExceptions] = useState(new Set<number>());
+  const [technical, showTechnical] = useState(false);
   const [home, showHome] = useState(true);
   const [live, finish] = useState<Result | null>(null);
   const [tab, choose] = useState("review");
@@ -627,7 +679,7 @@ function App() {
       document
         .querySelector<HTMLElement>(home ? ".urlbar input" : "h1")
         ?.focus();
-  }, [home, revision, live]);
+  }, [home, revision, live, technical]);
   const [data, set] = useState<{
       name: string;
       report: typeof sample | Discovery;
@@ -682,9 +734,11 @@ function App() {
                 const json = JSON.parse(await file.text());
                 if (id !== request.current) return;
                 const report =
-                  json?.mode === "discovery"
-                    ? discoverySchema.parse(json)
-                    : schema.parse(json);
+                  json?.mode === "repository-analysis"
+                    ? snapshotSchema.parse(json.discovery)
+                    : json?.mode === "discovery"
+                      ? discoverySchema.parse(json)
+                      : schema.parse(json);
                 const discovery = report.mode === "discovery";
                 if (
                   (discovery
@@ -733,7 +787,9 @@ function App() {
                 request.current++;
                 showHome(false);
                 finish(r);
-                choose(r.enforcement.findings.length ? "checks" : "review");
+                showTechnical(false);
+                setExceptions(new Set());
+                choose("review");
                 fail("");
                 reset((n) => n + 1);
               }}
@@ -761,20 +817,40 @@ function App() {
                   <h1 tabIndex={-1}>{live.repo}</h1>
                 </div>
                 {error && <p role="alert">{error}</p>}
-                <Overview result={live} tab={tab} choose={choose} />
-                <div hidden={tab !== "review"}>
-                  <DiscoveryList dirty={dirty} report={live.discovery} />
+                <div hidden={technical}>
+                  <Findings
+                    exceptions={exceptions}
+                    result={live}
+                    report={() => showTechnical(true)}
+                    preview={(item) => (
+                      <Preview item={item} themes={live.enforcement.themes} />
+                    )}
+                  />
                 </div>
-                <div hidden={tab !== "checks"}>
-                  {live.configured ? (
-                    <Explorer report={live.enforcement} />
-                  ) : (
-                    <p>
-                      Confirmed findings require a valid root intentline.json.
-                      Review discovery observations instead.
-                    </p>
-                  )}
-                </div>
+                <div hidden={!technical}>
+                  <button className="try" onClick={() => showTechnical(false)}>
+                    ← Back to findings
+                  </button>
+                  <h2>Discovery report</h2>
+                  <Overview result={live} tab={tab} choose={choose} />
+                  <div hidden={tab !== "review"}>
+                    <DiscoveryList
+                      exceptions={setExceptions}
+                      dirty={dirty}
+                      report={live.discovery}
+                    />
+                  </div>
+                  <div hidden={tab !== "checks"}>
+                    {live.configured ? (
+                      <Explorer report={live.enforcement} />
+                    ) : (
+                      <p>
+                        Confirmed findings require a valid root intentline.json.
+                        Review discovery observations instead.
+                      </p>
+                    )}
+                  </div>
+                </div>{" "}
               </Live.Provider>
             ) : (
               <>
