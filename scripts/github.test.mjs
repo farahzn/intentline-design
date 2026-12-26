@@ -278,3 +278,101 @@ test("preserve successful files when a sibling times out", async (t) => {
   assert.equal(r.sources.length, 1);
   assert.match(r.transfer.retry, /connection|timed out/);
 });
+
+const remaining = (payload, n = 30) =>
+  Response.json(payload, { headers: { "x-ratelimit-remaining": String(n) } });
+const gitBlob = (text) => ({
+  encoding: "base64",
+  sha: id(text),
+  content: btoa(text),
+});
+const unavailable = () => new DOMException("timeout", "TimeoutError");
+test("recover a stalled single file from its tree blob and verify bytes", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining(tree),
+    unavailable(),
+    gitBlob(blob),
+  );
+  const report = await run();
+  assert.equal(report.sources[0].source, blob);
+  assert.equal(report.requests, 4);
+  assert.equal(report.transfer.blobReads, 1);
+  assert.equal(report.transfer.retry, "");
+  assert.equal(
+    calls[4][0],
+    "https://api.github.com/repos/acme/demo/git/blobs/" + file.sha,
+  );
+  assert.equal(calls[4][1].credentials, "omit");
+  assert.equal(calls[3][1].cache, "force-cache");
+});
+test("reject blob recovery whose bytes disagree with the claimed identity", async (t) => {
+  stub(t, meta, branch, remaining(tree), unavailable(), {
+    ...gitBlob(blob),
+    content: btoa("b{}"),
+  });
+  await assert.rejects(run(), /identity/);
+});
+test("never spend reserved REST quota or retry a denial", async (t) => {
+  for (const [n, error] of [
+    [3, unavailable()],
+    [30, 403],
+    [30, 429],
+    [30, 404],
+  ]) {
+    const calls = stub(t, meta, branch, remaining(tree, n), error);
+    await assert.rejects(run());
+    assert.equal(calls.length, 4);
+    t.mock.restoreAll();
+  }
+});
+test("keep siblings and stop retries on a rate-limited batch", async (t) => {
+  const files = ["a", "b", "c"].map((c) => ({
+    ...file,
+    path: c + ".css",
+    sha: id(c + "{}"),
+  }));
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining({ ...tree, tree: files }),
+    blob,
+    unavailable(),
+    429,
+  );
+  const report = await run();
+  assert.equal(report.sources.length, 1);
+  assert.equal(calls.length, 6);
+  assert.match(report.transfer.retry, /limit/);
+});
+test("after a host stall use bounded serial blob reads and mark unfinished work", async (t) => {
+  const values = [..."abcdefgh"].map((c) => c + "{}");
+  const files = values.map((s, i) => ({
+    ...file,
+    path: i + ".css",
+    sha: id(s),
+  }));
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining({ ...tree, tree: files }),
+    unavailable(),
+    unavailable(),
+    unavailable(),
+    ...values.map((s) => remaining(gitBlob(s))),
+  );
+  const report = await run();
+  assert.equal(report.sources.length, 6);
+  assert.equal(report.requests, 9);
+  assert.equal(report.transfer.rawRequests, 3);
+  assert.equal(calls.length, 12);
+  assert.match(report.transfer.retry, /recovery ended/);
+  assert.equal(
+    report.skipped.filter((s) => s.includes("unfinished")).length,
+    2,
+  );
+});
