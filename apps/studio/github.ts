@@ -97,6 +97,24 @@ async function read(
   deadline: number,
 ) {
   const raw = !budget;
+  const started = performance.now();
+  const route = raw
+    ? "raw"
+    : path.includes("/git/blobs/")
+      ? "blob"
+      : path.includes("/git/trees/")
+        ? "tree"
+        : path.includes("/branches/")
+          ? "branch"
+          : "metadata";
+  const detail = (phase: string) =>
+    " [" +
+    route +
+    " " +
+    phase +
+    ", " +
+    Math.round(performance.now() - started) +
+    " ms]";
   const signal = AbortSignal.timeout(
     Math.max(
       1,
@@ -122,9 +140,12 @@ async function read(
       signal.aborted ||
       (error instanceof DOMException && error.name === "TimeoutError")
     )
-      throw new TransportError("GitHub retrieval timed out. Retry the scan.");
+      throw new TransportError(
+        "GitHub retrieval timed out. Retry the scan." + detail("headers"),
+      );
     throw new TransportError(
-      "GitHub could not be reached. Check the connection and retry.",
+      "GitHub could not be reached. Check the connection and retry." +
+        detail("headers"),
     );
   }
   if (budget) budget.remaining = null;
@@ -171,9 +192,9 @@ async function read(
   for (;;) {
     const { done, value } = await reader.read().catch(() => {
       throw new TransportError(
-        signal.aborted
+        (signal.aborted
           ? "GitHub retrieval timed out. Retry the scan."
-          : "GitHub connection interrupted. Retry the scan.",
+          : "GitHub connection interrupted. Retry the scan.") + detail("body"),
       );
     });
     if (done) break;
@@ -359,11 +380,26 @@ export async function retrieve(input: Input, update: Progress) {
     budget.remaining > 3 &&
     deadline - performance.now() >= 1000;
 
+  // Small scopes can stay on the same origin that just returned the tree.
+  // Leave capacity for another scan, even on a shared anonymous connection.
+  let preferApi =
+    selected.length <= maxBlobReads &&
+    budget.limit !== null &&
+    budget.remaining !== null &&
+    budget.remaining >= selected.length + 3;
+  if (preferApi) concurrency = 1;
+  const events: string[] = [];
+  function record(reason: string) {
+    if (events.length < 6) events.push(reason);
+  }
   async function load(e: File, viaBlob: boolean) {
     let source: string;
     if (viaBlob) {
       blobReads++;
-      update("Recovering files through GitHub", ++requests);
+      update(
+        preferApi ? "Reading GitHub file" : "Recovering files through GitHub",
+        ++requests,
+      );
       const data = z
         .object({ sha, encoding: z.literal("base64"), content: z.string() })
         .parse(
@@ -408,7 +444,20 @@ export async function retrieve(input: Input, update: Progress) {
     let request = fetched.get(key);
     if (!request || (recover && !attempted.has(key) && canRecover())) {
       if (recover || blobOnly) attempted.add(key);
-      request = load(e, recover || blobOnly);
+      if (preferApi && !canRecover()) preferApi = false;
+      if (preferApi) {
+        attempted.add(key);
+        request = load(e, true).catch((error: unknown) => {
+          if (
+            !(error instanceof TransportError) ||
+            performance.now() >= deadline
+          )
+            throw error;
+          preferApi = false;
+          record(error.message);
+          return load(e, false);
+        });
+      } else request = load(e, recover || blobOnly);
       fetched.set(key, request);
     }
     try {
@@ -418,6 +467,7 @@ export async function retrieve(input: Input, update: Progress) {
         error instanceof ScanError
           ? error.message
           : "Unreadable file or invalid response.";
+      record(message);
       if (error instanceof RateLimit || message.includes("denied"))
         interrupted = message;
       return {
@@ -468,7 +518,7 @@ export async function retrieve(input: Input, update: Progress) {
     if (!blobOnly) {
       const failed = batch.filter((f) => f.transient).length;
       rawFailures += failed;
-      concurrency = failed ? 1 : Math.min(3, concurrency + 1);
+      concurrency = failed || preferApi ? 1 : Math.min(3, concurrency + 1);
       for (const [i, f] of batch.entries()) {
         if (f.transient) batch[i] = await result(queue[i]!, true);
       }
@@ -522,8 +572,21 @@ export async function retrieve(input: Input, update: Progress) {
       }
   }
   if (interrupted) skipped.unshift(interrupted);
-  if (started && !sources.length && skipped.length && !config)
-    throw new ScanError(interrupted || skipped.at(-1)!);
+  if (started && !sources.length && skipped.length && !config) {
+    const reason = interrupted || skipped.at(-1)!;
+    const previous = events.find((x) => !reason.includes(x));
+    throw new ScanError(
+      reason +
+        (previous ? " Also observed: " + previous : "") +
+        " (raw reads " +
+        rawRequests +
+        ", blob reads " +
+        blobReads +
+        ", API remaining " +
+        (budget.remaining ?? "unknown") +
+        ")",
+    );
+  }
   for (const name of pending.keys())
     skipped.push(name + (interrupted ? " · unfinished" : " · request limit"));
   if (importLimit) skipped.push("Import graph limit reached.");
@@ -540,6 +603,7 @@ export async function retrieve(input: Input, update: Progress) {
     transfer: {
       rawRequests,
       rawFailures,
+      events,
       blobReads,
       budget,
       importMs: Math.round(importMs),

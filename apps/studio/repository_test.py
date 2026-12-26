@@ -93,6 +93,27 @@ def exercise_repository(browser, origin):
     expect(page.locator("h1")).to_have_text("acme/clean")
     expect(page.locator(".results .warning")).to_have_count(0)
     assert not responses
+    # Unconfigured theme drift. Only offer the verified literal after review.
+    page.get_by_role("button", name="Analyze another").click()
+    themed = (b":root{--ink:#123456} @media (prefers-color-scheme: dark){:root{--ink:#abcdef}}\n"
+              b"a{color:var(--ink)}b{color:var(--ink)}\nc{color:#123456;}")
+    files=[("theme.css",themed)]
+    responses.extend([
+        {"full_name":"acme/theme", "private":False,"default_branch":"main"},
+        {"name":"main","commit":{"sha":commit}},
+        {"truncated":False,"tree":[{"type":"blob","mode":"100644","path":"theme.css","sha":blob(themed),"size":len(themed)}]},
+    ])
+    field.fill("github.com/acme/theme")
+    field.press("Enter")
+    review = page.locator(".finding")
+    expect(review).to_contain_text("Dark theme candidate")
+    expect(review).to_contain_text("#abcdef")
+    review.get_by_text("Preview fix",exact=True).click()
+    expect(review.get_by_role("button",name="Copy fix")).to_have_count(0)
+    review.get_by_role("checkbox").check()
+    expect(review.locator(".correction pre").first).to_have_text("color:#123456;")
+    review.get_by_role("button",name="Copy fix").click()
+    assert page.evaluate("window.copied") == "color: var(--ink);"
     # A configured semantic correction with a pinned, unconditional local import.
     import json
     from tempfile import TemporaryDirectory

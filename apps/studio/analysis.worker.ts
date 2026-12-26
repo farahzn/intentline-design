@@ -1,5 +1,5 @@
 import { demo } from "./demo";
-import { recognize, compatible, patch } from "./evidence";
+import { themeCandidates, recognize, compatible, patch } from "./evidence";
 import { analyzeCss, inspect, assessResolution } from "@intentline/engine";
 import { visit } from "jsonc-parser";
 import { z } from "zod";
@@ -230,6 +230,32 @@ export function analyze(
     findings: checks.flatMap((c) => c.findings),
   };
 
+  const contrasts = new Map<string, string>();
+  if (themesDetected && !report.diagnostics.length) {
+    const candidate = themeCandidates(safe);
+    for (const [index, row] of discovery.observations
+      .slice(0, 1000)
+      .entries()) {
+      if (
+        row.context?.length ||
+        row.reason !== "literal-color" ||
+        row.candidates.length
+      )
+        continue;
+      const match = candidate(
+        row.location.fileName,
+        row.selector,
+        row.property,
+        row.value,
+      );
+      if (!match) continue;
+      row.reason = "literal-token-match";
+      row.level = "potential";
+      row.candidates = [match.token];
+      contrasts.set(JSON.stringify(row.location), match.dark);
+      leads.push({ index, repeated: false, peers: match.peers });
+    }
+  }
   const total = discovery.observations.length;
   const counts = {
     potential: discovery.observations.filter((o) => o.level === "potential")
@@ -318,6 +344,13 @@ export function analyze(
           ? row.candidates[0]
           : undefined;
     if (!token || !/^--[a-zA-Z_][\w-]*$/.test(token)) continue;
+    if (!finding && contrasts.has(key)) {
+      fixes.set(JSON.stringify([location, token]), {
+        before,
+        after: property + ": var(" + token + ");",
+      });
+      continue;
+    }
     const def = byToken.get(token);
     if (
       !def ||
@@ -376,13 +409,15 @@ export function analyze(
     ...meta,
     system,
     fixes,
+    themeContrasts: Object.fromEntries(contrasts),
     leads: leads.filter((l) => {
       const row = discovery.observations[l.index];
       return (
         system.recognized &&
         row &&
         row.reason === "literal-token-match" &&
-        available(row.location.fileName, row.candidates[0]!) &&
+        (contrasts.has(JSON.stringify(row.location)) ||
+          available(row.location.fileName, row.candidates[0]!)) &&
         !governed.has(
           JSON.stringify([row.location.fileName, row.selector, row.property]),
         )

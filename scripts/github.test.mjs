@@ -376,3 +376,63 @@ test("after a host stall use bounded serial blob reads and mark unfinished work"
     2,
   );
 });
+
+const smallTree = () =>
+  Response.json(tree, {
+    headers: {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "57",
+    },
+  });
+test("small public scan stays on verified API host with ordinary quota", async (t) => {
+  const calls = stub(t, meta, branch, smallTree(), remaining(gitBlob(blob)));
+  const r = await run();
+  assert.equal(r.sources[0].source, blob);
+  assert.equal(r.transfer.rawRequests, 0);
+  assert.ok(calls.every(([url]) => new URL(url).hostname === "api.github.com"));
+});
+test("interrupted blob body falls back to pinned raw and reports phase", async (t) => {
+  const bad = new Response(
+    new ReadableStream({
+      start(c) {
+        c.error(new Error("interrupted"));
+      },
+    }),
+  );
+  const calls = stub(t, meta, branch, smallTree(), bad, blob);
+  const r = await run();
+  assert.equal(r.sources[0].source, blob);
+  assert.match(r.transfer.events[0], /blob body/);
+  assert.equal(
+    calls[4][0],
+    "https://raw.githubusercontent.com/acme/demo/" + sha + "/a.css",
+  );
+});
+test("two failed transports identify both stages without a retry loop", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    smallTree(),
+    unavailable(),
+    unavailable(),
+  );
+  await assert.rejects(run(), /raw headers.*blob headers.*blob reads 1/);
+  assert.equal(calls.length, 5);
+});
+test("rate denial on primary blob stops the scan, next fresh scan can recover", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    smallTree(),
+    429,
+    meta,
+    branch,
+    smallTree(),
+    gitBlob(blob),
+  );
+  await assert.rejects(run(), /anonymous request limit/);
+  assert.equal(calls.length, 4);
+  assert.equal((await run()).sources[0].source, blob);
+});

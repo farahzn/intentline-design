@@ -116,6 +116,7 @@ function Card({
     ? (item.observedValue ?? item.observed)
     : item.value;
   const first = item.location;
+  const dark = useContext(Live)?.themeContrasts?.[JSON.stringify(first)];
   const title = unknown
     ? "Unresolved " + property + " token"
     : role
@@ -143,9 +144,22 @@ function Card({
         />
         <ArrowRight aria-hidden="true" size={18} />
         <Value
-          label={confirmed ? "Expected" : unknown ? "Definition" : "Candidate"}
+          label={
+            dark
+              ? "Dark theme candidate"
+              : confirmed
+                ? "Expected"
+                : unknown
+                  ? "Definition"
+                  : "Candidate"
+          }
           text={
-            confirmed ? item.expected : unknown ? "Not found in scope" : current
+            dark ??
+            (confirmed
+              ? item.expected
+              : unknown
+                ? "Not found in scope"
+                : current)
           }
           token={token}
         />
@@ -177,6 +191,13 @@ function Card({
                   property +
                   ". This fixed value may stop matching when the token changes. Verify the intended role."}
       </p>
+      {dark && (
+        <p>
+          The default color matches. In dark mode the token changes to {dark},
+          while this literal stays fixed. Check contrast and intent in both
+          themes.
+        </p>
+      )}
       {unknown && (
         <p>Inspect imports and the active theme before defining a new token.</p>
       )}
@@ -252,8 +273,9 @@ export function Findings({
     (g) =>
       active === "All" || category(d.observations[g[0]!.index]!) === active,
   );
-  const grid = shown.length + suggestions.length === 1 ? "cards single" : "cards";
-  const unsupported = !d.summary.eligible;
+  const grid =
+    shown.length + suggestions.length === 1 ? "cards single" : "cards";
+  const unsupported = !d.summary.analyzed;
   const partial =
     r.issues.length + d.diagnostics.length + d.summary.unsupported > 0;
   return (
@@ -282,7 +304,9 @@ export function Findings({
       )}
       {!confirmed.length && !potential.length && (
         <div className="emptyResult">
-          {!r.system.recognized && r.system.unsupported ? (
+          {unsupported && d.summary.eligible ? (
+            "None of the eligible values could be evaluated. Check unsupported expressions and missing definitions in the Discovery report, or choose a folder with compiled CSS."
+          ) : !r.system.recognized && r.system.unsupported ? (
             "Unsupported design-system format. Choose a folder with compiled CSS or supported tokens."
           ) : !r.system.recognized && !unsupported ? (
             "No recognizable design system detected. Include token definitions or inspect the discovery report."
