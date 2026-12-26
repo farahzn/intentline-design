@@ -161,3 +161,21 @@ test("explicit dependencies split a pattern and prevent scalar substitution", ()
     );
   }
 });
+
+test("dynamic inline placeholders do not establish equal evidence", () => {
+  const report = discover([
+    {
+      fileName: "cards.tsx",
+      source:
+        "const cards = <><div style={{gap:first}}/><div style={{gap:second}}/></>",
+    },
+  ]);
+  assert.deepEqual(
+    report.observations.map((o) => o.value),
+    ["[dynamic]", "[dynamic]"],
+  );
+  assert.deepEqual(
+    reviewPatterns(report).map((p) => p.indices),
+    [[0], [1]],
+  );
+});

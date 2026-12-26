@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from study_package import collect, REQUIRED
+from study_package import collect, REQUIRED, samples
 from study_results import summarize
 
 HEADER = (Path(__file__).resolve().parents[1] / "docs/study/RESULTS.csv").read_text()
@@ -50,3 +50,14 @@ class StudyTests(TestCase):
             (root / "Manrope-LICENSE.txt").unlink()
             with self.assertRaises(ValueError):
                 collect(root)
+
+    def test_substituted_local_report_cannot_enter_package(self):
+        with TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "sample.json").write_text('{"findings":[]}')
+            (root / "discovery-sample.json").write_text('{"observations":[]}')
+            bundle = b'const a=\'{"findings":[]}\', b=\'{"observations":[]}\''
+            self.assertEqual(len(samples(root, bundle)), 2)
+            (root / "sample.json").write_text('{"findings":["private"]}')
+            with self.assertRaises(ValueError):
+                samples(root, bundle)

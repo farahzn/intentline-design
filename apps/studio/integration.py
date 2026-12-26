@@ -225,6 +225,26 @@ def discovery(page):
     resume(proposal)
     expect(page.get_by_role("alert")).to_contain_text("Review unchanged")
     expect(page.get_by_role("button", name="Export review (0)")).to_be_disabled()
+    legacy = json.loads(payload)
+    legacy["tokens"][0]["role"] = "border"
+    legacy["observations"][0]["role"] = "text"
+
+    def load_legacy():
+        page.locator("#load").set_input_files(
+            {"name": "legacy.json", "mimeType": "application/json", "buffer": json.dumps(legacy).encode()}
+        )
+
+    load_legacy()
+    expect(page.get_by_text("legacy.json", exact=False)).to_be_visible()
+    search.fill("--ink")
+    summary.press("Enter")
+    source.press("Enter")
+    expect(page.locator(".candidate")).to_contain_text("Incompatible")
+    expect(page.get_by_label("Rationale")).to_be_visible()
+    expect(page.get_by_role("button", name="Propose expectation")).to_have_count(0)
+    legacy["observations"][0]["expectedRole"] = "border"
+    load_legacy()
+    expect(page.get_by_role("alert")).to_contain_text("previous report")
     # Render a CLI-generated dependency without turning it into an enforceable token.
     with TemporaryDirectory() as work:
         root = Path(work)

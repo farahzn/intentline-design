@@ -504,31 +504,41 @@ const discoverySchema = z.object({
       reason: str.optional(),
       kind: z.enum(["color", "length"]).optional(),
       role: str.optional(),
-      settings: z.record(str, str).optional(),
+      settings: z
+        .record(str, str)
+        .refine((s) => Object.keys(s).length <= 20)
+        .optional(),
     }),
   ),
   diagnostics: z.array(z.object({ fileName: str, reason: str })),
   observations: z.array(
-    z.object({
-      level: z.enum(["potential", "info"]),
-      reason: str,
-      selector: str,
-      property: str,
-      value: z.string(),
-      candidates: z.array(str).max(12),
-      context: z.array(str).optional(),
-      expectedRole: str.optional(),
-      dependency: z
-        .strictObject({
-          source: str,
-          expression: str,
-          settings: z
-            .record(str, str)
-            .refine((s) => Object.keys(s).length <= 20),
-        })
-        .optional(),
-      location: base.shape.location,
-    }),
+    z
+      .object({
+        level: z.enum(["potential", "info"]),
+        reason: str,
+        selector: str,
+        property: str,
+        value: z.string(),
+        candidates: z.array(str).max(12),
+        context: z.array(str).optional(),
+        role: str.optional(),
+        expectedRole: str.optional(),
+        dependency: z
+          .strictObject({
+            source: str,
+            expression: str,
+            settings: z
+              .record(str, str)
+              .refine((s) => Object.keys(s).length <= 20),
+          })
+          .optional(),
+        location: base.shape.location,
+      })
+      // The original Pass 11 report called the expected observation role "role".
+      .refine((o) => !o.role || !o.expectedRole || o.role === o.expectedRole)
+      .transform(({ role, ...row }) =>
+        role ? { ...row, expectedRole: role } : row,
+      ),
   ),
 });
 export type Discovery = z.infer<typeof discoverySchema>;

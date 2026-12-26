@@ -78,3 +78,15 @@ def rehearse(browser, url, order):
         page.close()
     assert not external, "Unexpected network request"
     print("Scripted sample tasks passed in order", order)
+
+
+def verify_packaged_imports(page, directory):
+    for name, selector, count in (("sample.json", ".row", 6),
+                                  ("discovery-sample.json", ".pattern", 4)):
+        page.locator("#load").set_input_files(directory / name)
+        expect(page.locator(".meta")).to_contain_text(name)
+        expect(page.locator(selector)).to_have_count(count)
+    expect(page.locator(".file")).to_have_count(6)
+    page.get_by_role("searchbox").fill("6px")
+    page.locator(".pattern > summary").press("Enter")
+    expect(page.locator(".review")).to_contain_text("26px · differs")

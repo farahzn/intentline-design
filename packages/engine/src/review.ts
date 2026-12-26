@@ -59,7 +59,7 @@ function category(property: string) {
   )
     return "length";
 }
-function signature(o: Observation) {
+function signature(o: Observation, index: number) {
   const literal = o.reason.startsWith("literal-");
   const normalized = literal
     ? o.value
@@ -81,6 +81,8 @@ function signature(o: Observation) {
     o.context ?? [],
     isolated ? o.selector : null,
     inline ? o.location.fileName : null,
+    // Distinct dynamic expressions share a placeholder, never a proven value.
+    inline && !literal ? index : null,
   ]);
 }
 function compare(o: Observation, id: string, token: Metadata | undefined) {
@@ -189,7 +191,7 @@ export function reviewPatterns(report: ReviewInput) {
     tokens.set(t.name, tokens.has(t.name) ? undefined : t);
   const groups = new Map<string, number[]>();
   report.observations.forEach((o, index) => {
-    const key = signature(o);
+    const key = signature(o, index);
     const list = groups.get(key) ?? [];
     list.push(index);
     groups.set(key, list);

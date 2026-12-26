@@ -1,7 +1,7 @@
 """Run after npm run build with Playwright and the selected browser installed."""
 from integration import exercise, reports, keyboard, discovery, onboarding
 from os import getenv
-from study import rehearse
+from study import rehearse, verify_packaged_imports
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -66,6 +66,11 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         discovery(page)
         page.close()
         print(f"Passed at {width}px")
+    if getenv("STUDIO_DIST"):
+        trial = browser.new_page()
+        trial.goto(f"http://127.0.0.1:{server.server_port}")
+        verify_packaged_imports(trial, Path(getenv("STUDIO_DIST")).parent / "samples")
+        trial.close()
     for order in ("A", "B"):
         rehearse(browser, f"http://127.0.0.1:{server.server_port}", order)
     browser.close()

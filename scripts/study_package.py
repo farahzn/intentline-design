@@ -40,18 +40,33 @@ def collect(dist):
     return {"dist/" + name: data for name, data in files.items()}
 
 
+def samples(directory, bundle):
+    # The generated JSON is ignored by Git. Never package a substituted local report.
+    result = {}
+    for name in ("sample.json", "discovery-sample.json"):
+        path = directory / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Missing generated sample")
+        data = path.read_bytes()
+        if not isinstance(json.loads(data), dict) or data not in bundle:
+            raise ValueError("Generated sample differs from the built Studio fixture")
+        result["samples/" + name] = data
+    return result
+
+
 def build(output):
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         raise ValueError("Build the candidate from a clean checkout")
     files = collect(DIST)
+    files.update(samples(DIST.parent, next(data for name, data in files.items() if name.endswith(".js"))))
     files["TASKS.md"] = (ROOT / "docs/study/TASKS.md").read_bytes()
     files["START.txt"] = (
         "Intentline Studio | Local evaluation only\n"
         "Extract the archive. From the extracted folder, run with Python 3:\n"
-        "python -m http.server 4173 --bind 127.0.0.1 --directory dist\n"
+        "python3 -m http.server 4173 --bind 127.0.0.1 --directory dist\n"
         "Open http://127.0.0.1:4173 and follow TASKS.md. Stop the server with Ctrl+C.\n"
-        "Use the built-in samples. Keep downloads local. No account is needed.\n"
+        "Use the built-in samples or import JSON from samples/. Keep downloads local. No account is needed.\n"
     ).encode()
     manifest = {"commit": sha, "sha256": {k: digest(v) for k, v in files.items()}}
     files["manifest.json"] = json.dumps(manifest, indent=2, sort_keys=True).encode()

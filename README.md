@@ -1,5 +1,9 @@
 # Intentline
 
+## Pass 15 — Controlled trial
+
+Start with the [owner quick start](docs/OWNER_QUICK_START.md). Review the [integration audit](docs/FINAL_READINESS_REPORT.md) and [release gates](docs/PRODUCTION_RELEASE_PLAN.md) before distribution.
+
 ## Pass 14 — Internal evaluation
 
 Use the [candidate preparation and verification guide](docs/RELEASE_CANDIDATE.md) to create a local, sample-only trial package. The [study protocol](docs/USABILITY_VALIDATION.md) separates automated task rehearsal from independent feedback. Keep participant responses outside the repository.
