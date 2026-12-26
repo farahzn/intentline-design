@@ -80,28 +80,68 @@ function fitsReport(data: unknown) {
   }
   return visitValue(data) && JSON.stringify(data).length <= 3000000;
 }
-async function scan(input: Input & { demo?: boolean }) {
+type Snapshot = Awaited<ReturnType<typeof retrieve>> | ReturnType<typeof demo>;
+type Job = Input & { demo?: boolean; launched?: number };
+async function scan(input: Job) {
   const start = performance.now();
-  const { sources, config, ...meta } = input.demo
+  const init = Math.round(
+    performance.timeOrigin +
+      start -
+      (input.launched ?? performance.timeOrigin + start),
+  );
+  const snapshot = input.demo
     ? demo()
     : await retrieve(input, (stage, requests) =>
         self.postMessage({ stage, requests }),
       );
-  for (const { source } of sources) {
-    let depth = 0;
-    for (const c of source) {
-      if (c === "{" && ++depth > 96)
-        throw new ScanError(
-          "File nesting exceeds the browser limit. Narrow the scope.",
-        );
-      if (c === "}") depth = Math.max(0, depth - 1);
+  if (snapshot.sources.length > 6) {
+    try {
+      const checkpoint = analyze(
+        {
+          ...snapshot,
+          sources: snapshot.sources.slice(0, 6),
+          skipped: [
+            "Only the first six files were analyzed.",
+            ...snapshot.skipped,
+          ],
+        },
+        input,
+        start,
+        init,
+      );
+      self.postMessage({ checkpoint });
+    } catch {
+      /* A full snapshot can still resolve missing dependencies. */
     }
   }
-  const { declarations, references, ...evidence } = recognize(sources);
-  const { report, leads } = inspect(
-    sources.filter((s) => !s.fileName.endsWith(".json")),
-  );
   self.postMessage({ stage: "Looking for inconsistencies" });
+  return analyze(snapshot, input, start, init);
+}
+export function analyze(
+  snapshot: Snapshot,
+  input: Job,
+  start: number,
+  init: number,
+) {
+  const { sources, config, ...meta } = snapshot;
+  const analysis = performance.now();
+  const transfer = "transfer" in snapshot ? snapshot.transfer : null;
+  const safe = sources.filter(({ source, fileName }) => {
+    let depth = 0;
+    for (const c of source) {
+      if (c === "{" && ++depth > 96) {
+        meta.skipped.push(fileName + " · nesting limit");
+        return false;
+      }
+      if (c === "}") depth = Math.max(0, depth - 1);
+    }
+    return true;
+  });
+  const { declarations, references, ...evidence } = recognize(safe);
+  const { report, leads } = inspect(
+    safe.filter((s) => !s.fileName.endsWith(".json")),
+  );
+  const parsed = performance.now();
   const discovery = {
     ...report,
     repository: { repo: meta.repo, commit: meta.commit, branch: meta.branch },
@@ -152,7 +192,7 @@ async function scan(input: Input & { demo?: boolean }) {
       configured = true;
       themes = c.themes ?? {};
       for (const [fileName, expectations] of Object.entries(c.files)) {
-        const source = sources.find(
+        const source = safe.find(
           (s) => s.fileName === fileName && fileName.endsWith(".css"),
         );
         if (!source) {
@@ -189,7 +229,7 @@ async function scan(input: Input & { demo?: boolean }) {
     diagnostics: checks.flatMap((c) => c.diagnostics),
     findings: checks.flatMap((c) => c.findings),
   };
-  self.postMessage({ stage: "Preparing findings" });
+
   const total = discovery.observations.length;
   const counts = {
     potential: discovery.observations.filter((o) => o.level === "potential")
@@ -356,19 +396,35 @@ async function scan(input: Input & { demo?: boolean }) {
     total,
     counts,
     excerpts,
+    metrics: {
+      init,
+      parseAndInspect: Math.round(parsed - analysis),
+      analysis: Math.round(performance.now() - analysis),
+      transfer,
+    },
+    retry: transfer?.retry
+      ? {
+          url: input.url,
+          branch: input.branch,
+          scope: input.scope ?? "",
+          exclusions: input.exclusions,
+        }
+      : null,
+    saved: "",
     elapsed: Math.round(performance.now() - start),
   };
 }
 export type Result = Awaited<ReturnType<typeof scan>>;
-self.onmessage = (event: MessageEvent<Input>) => {
-  scan(event.data)
-    .then((result) => self.postMessage({ result }))
-    .catch((e: unknown) =>
-      self.postMessage({
-        error:
-          e instanceof ScanError
-            ? e.message
-            : "GitHub returned invalid or excessive data. Narrow the scope or try the local CLI.",
-      }),
-    );
-};
+if (typeof self !== "undefined")
+  self.onmessage = (event: MessageEvent<Input>) => {
+    scan(event.data)
+      .then((result) => self.postMessage({ result }))
+      .catch((e: unknown) =>
+        self.postMessage({
+          error:
+            e instanceof ScanError
+              ? e.message
+              : "GitHub returned invalid or excessive data. Narrow the scope or try the local CLI.",
+        }),
+      );
+  };

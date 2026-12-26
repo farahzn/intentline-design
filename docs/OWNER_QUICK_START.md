@@ -2,7 +2,7 @@
 
 Open the Studio URL in a current browser. Visitors need no installation or account.
 
-1. Select **Explore synthetic demo**. Filter by Color, Spacing or Semantic tokens. The older samples are in **Quick guide**. Compare the checkout and save button colors, open **View source** to see both locations and preview the proposed fix. Inspect the caption's different text and border roles in Dark. Open the icon role preview for **How to fix** and **Copy fix**. Paste it into a scratch note.
+1. Select **Explore real example**. Compare the historical Simple.css link color in dark mode. Check **View source**, **Preview fix** and the upstream correction. Expand the theme verification step to copy the fix. The saved report works without GitHub. Opening external links needs a connection.
 2. Select **Analyze another repository** and paste https://github.com/farahzn/recruiter-intelligence-workspace. Select **Analyze**. Use **Cancel** to stop. If GitHub limits requests, wait for reset or explore the demo.
 3. At revision cc3d68c the background card groups four occurrences. Open **View source on GitHub** and compare the pinned declaration. **Preview fix** lets you copy a draft only after checking whether --wash should control the color across themes. No files change.
 4. **Discovery report** shows scope, skipped work, tokens and observations. **Export report** downloads a JSON snapshot. **Import report** opens its discovery section for review, without recreating the live cards or GitHub links. The existing 1 MiB and 1,000-row import limits apply, so large exports may be inspection-only.

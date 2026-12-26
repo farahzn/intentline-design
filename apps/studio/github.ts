@@ -81,33 +81,67 @@ export function permalink(
   );
 }
 export class ScanError extends Error {}
-async function read(path: string, max: number) {
+class RateLimit extends ScanError {}
+type Budget = {
+  remaining: number | null;
+  reset: number | null;
+  limit: number | null;
+};
+async function read(
+  path: string,
+  max: number,
+  budget: Budget | null,
+  deadline: number,
+) {
+  const raw = !budget;
+  const signal = AbortSignal.timeout(
+    Math.max(
+      1,
+      Math.ceil(Math.min(raw ? 8000 : 15000, deadline - performance.now())),
+    ),
+  );
   let response: Response;
   try {
-    response = await fetch("https://api.github.com/repos/" + path, {
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "error",
-      referrerPolicy: "no-referrer",
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
+    response = await fetch(
+      (raw
+        ? "https://raw.githubusercontent.com/"
+        : "https://api.github.com/repos/") + path,
+      {
+        credentials: "omit",
+        cache: raw ? "force-cache" : "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        signal,
+      },
+    );
+  } catch (error) {
+    if (
+      signal.aborted ||
+      (error instanceof DOMException && error.name === "TimeoutError")
+    )
+      throw new ScanError("GitHub retrieval timed out. Retry the scan.");
     throw new ScanError(
       "GitHub could not be reached. Check the connection and retry.",
     );
   }
+  if (budget)
+    for (const k of ["remaining", "limit", "reset"] as const) {
+      const value = response.headers.get("x-ratelimit-" + k);
+      if (value && /^\d+$/.test(value)) budget[k] = Number(value);
+    }
   if (
     response.status === 429 ||
+    (response.status === 403 && response.headers.has("retry-after")) ||
     (response.status === 403 &&
       response.headers.get("x-ratelimit-remaining") === "0")
   ) {
     const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
-    throw new ScanError(
+    throw new RateLimit(
       "GitHub’s shared anonymous request limit was reached. " +
         (reset > Date.now() && reset < Date.now() + 86400000
           ? "Try again after " + new Date(reset).toLocaleTimeString() + "."
           : "Wait before retrying.") +
-        " The demo still works.",
+        " The saved example still works.",
     );
   }
   if (response.status === 403)
@@ -123,11 +157,17 @@ async function read(path: string, max: number) {
       "GitHub request failed (" + response.status + "). Retry later.",
     );
   const reader = response.body.getReader(),
-    decoder = new TextDecoder("utf-8", { fatal: true });
+    decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   let text = "",
     bytes = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch(() => {
+      throw new ScanError(
+        signal.aborted
+          ? "GitHub retrieval timed out. Retry the scan."
+          : "GitHub connection interrupted. Retry the scan.",
+      );
+    });
     if (done) break;
     bytes += value.length;
     if (bytes > max) {
@@ -138,7 +178,10 @@ async function read(path: string, max: number) {
     }
     text += decoder.decode(value, { stream: true });
   }
-  return JSON.parse(text + decoder.decode()) as unknown;
+  text += decoder.decode();
+  if (raw && (bytes !== max || text.includes("\0")))
+    throw new ScanError("Invalid text or unexpected file size");
+  return raw ? text : (JSON.parse(text) as unknown);
 }
 export async function retrieve(input: Input, update: Progress) {
   const { repo, branch: linked } = target(input.url);
@@ -157,11 +200,25 @@ export async function retrieve(input: Input, update: Progress) {
     throw new ScanError(
       "Use up to 20 comma-separated relative file or folder paths.",
     );
-  let requests = 0;
+  const begin = performance.now(),
+    deadline = begin + 45000;
+  const budget: Budget = { remaining: null, limit: null, reset: null };
+  let requests = 0,
+    rawRequests = 0;
+  let interrupted = "";
+  let importMs = 0;
   const get = (stage: string, path: string, limit = 262144) => {
-    if (++requests > 35) throw new ScanError("Request budget reached.");
+    if (budget.remaining === 0)
+      throw new RateLimit(
+        "GitHub’s shared anonymous request limit was reached. " +
+          (budget.reset
+            ? "Retry after " +
+              new Date(budget.reset * 1000).toLocaleTimeString()
+            : "Wait before retrying."),
+      );
+    if (++requests > 3) throw new ScanError("Request budget reached.");
     update(stage, requests);
-    return read(repo + path, limit);
+    return read(repo + path, limit, budget, deadline);
   };
   const meta = z
     .object({
@@ -278,7 +335,12 @@ export async function retrieve(input: Input, update: Progress) {
   const imports: { from: string; to: string; conditional: boolean }[] = [];
   let started = 0;
   let importLimit = false;
-  while (pending.size && started < 32) {
+  const fetched = new Map<string, Promise<unknown>>();
+  while (pending.size && started < 32 && !interrupted) {
+    if (performance.now() >= deadline) {
+      interrupted = "Retrieval timed out.";
+      break;
+    }
     const queue: typeof selected = [];
     for (const key of [...priority, ...pending.keys()]) {
       priority.delete(key);
@@ -296,35 +358,58 @@ export async function retrieve(input: Input, update: Progress) {
     const batch = await Promise.all(
       queue.map(async (e) => {
         started++;
-        const data = z
-          .object({ sha, encoding: z.literal("base64"), content: z.string() })
-          .parse(
-            await get(
-              "Reading file " +
-                started +
-                " of up to " +
-                Math.min(selected.length, 32),
-              "/git/blobs/" + e.sha,
-              524288,
-            ),
-          );
-        if (data.sha !== e.sha)
-          throw new ScanError("Unexpected GitHub blob identity. Retry.");
+        update(
+          "Reading file " +
+            started +
+            " of up to " +
+            Math.min(selected.length, 32),
+          requests,
+        );
+        const key = e.sha + ":" + e.size;
+        let request = fetched.get(key);
+        if (!request) {
+          rawRequests++;
+          const path =
+            repo +
+            "/" +
+            commit +
+            "/" +
+            e.path.split("/").map(encodeURIComponent).join("/");
+          request = read(path, e.size!, null, deadline);
+          fetched.set(key, request);
+        }
         try {
-          const raw = atob(data.content);
-          if (raw.length !== e.size || raw.includes("\0")) throw Error();
-          const source = new TextDecoder("utf-8", { fatal: true }).decode(
-            Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+          const source = (await request) as string;
+          // Verify Git blob identity against the pinned tree, including any UTF-8 BOM.
+          const payload = new TextEncoder().encode(
+            "blob " + e.size + "\0" + source,
           );
-          return { fileName: e.path, source };
-        } catch {
+          const digest = new Uint8Array(
+            await crypto.subtle.digest("SHA-1", payload),
+          );
+          if (
+            Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
+              "",
+            ) !== e.sha
+          )
+            throw new ScanError("Unexpected GitHub blob identity. Retry.");
+          return { fileName: e.path, source: source.replace(/^\uFEFF/, "") };
+        } catch (error) {
+          const message =
+            error instanceof ScanError
+              ? error.message
+              : error instanceof DOMException && error.name === "TimeoutError"
+                ? "File retrieval timed out."
+                : "Unreadable file or interrupted connection.";
+          if (error instanceof RateLimit || message.includes("denied"))
+            interrupted = message;
+          skipped.push(e.path + " · " + message);
           return { fileName: e.path, source: undefined };
         }
       }),
     );
     for (const f of batch)
-      if (f.source === undefined)
-        skipped.push(f.fileName + " · binary or invalid text");
+      if (f.source === undefined) continue;
       else if (f.fileName === "intentline.json") config = f.source;
       else {
         sources.push({ fileName: f.fileName, source: f.source });
@@ -333,7 +418,9 @@ export async function retrieve(input: Input, update: Progress) {
         if (!f.source.includes("@")) continue;
         let root;
         try {
+          const t = performance.now();
           root = parse(f.source);
+          importMs += performance.now() - t;
         } catch {
           continue;
         }
@@ -365,7 +452,11 @@ export async function retrieve(input: Input, update: Progress) {
           skipped.push(f.fileName + " · external or unsupported import");
       }
   }
-  for (const name of pending.keys()) skipped.push(name + " · request limit");
+  if (interrupted) skipped.unshift(interrupted);
+  if (started && !sources.length && skipped.length && !config)
+    throw new ScanError(interrupted || skipped.at(-1)!);
+  for (const name of pending.keys())
+    skipped.push(name + (interrupted ? " · unfinished" : " · request limit"));
   if (importLimit) skipped.push("Import graph limit reached.");
   const loaded = new Set(sources.map((s) => s.fileName));
   for (const edge of imports)
@@ -377,6 +468,20 @@ export async function retrieve(input: Input, update: Progress) {
     branch,
     commit,
     requests,
+    transfer: {
+      rawRequests,
+      budget,
+      importMs: Math.round(importMs),
+      retrievalMs: Math.round(performance.now() - begin),
+      retry:
+        interrupted ||
+        skipped.find((x) =>
+          /timed out|connection|request failed|unavailable|reached|denied/i.test(
+            x,
+          ),
+        ) ||
+        "",
+    },
     sources,
     config,
     discovered: all.filter((e) => e.path !== "intentline.json").length,

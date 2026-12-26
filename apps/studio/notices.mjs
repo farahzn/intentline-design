@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 
 // Ship the notices with the static site, including the compiler in the worker.
 const packages = [
@@ -26,3 +26,7 @@ const notices = packages.map((name) => {
   ].join("\n");
 });
 writeFileSync("dist/THIRD-PARTY-NOTICES.txt", notices.join("\n\n"));
+appendFileSync(
+  "dist/THIRD-PARTY-NOTICES.txt",
+  "\n\n" + readFileSync("simple-license.txt", "utf8"),
+);

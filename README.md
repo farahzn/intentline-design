@@ -1,12 +1,16 @@
 # Intentline
 
+## Pass 19 · Reliable retrieval and a saved real example
+
+See [live measurements](docs/PASS_19_VALIDATION.md) and [retrieval limits](docs/GITHUB_INTEGRATION.md).
+
 ## Pass 18 · Review and resolve
 
 Use the [walkthrough](docs/OWNER_QUICK_START.md), [results and scope](docs/PASS_18_VALIDATION.md) and [Vercel settings](docs/VERCEL_DEPLOYMENT.md).
 
 ## Pass 17 · Find inconsistencies
 
-Choose **Explore synthetic demo** or analyze a public URL. Review confirmed and potential findings, then open **Discovery report** for technical detail. See [validation](docs/PASS_17_VALIDATION.md) and [standalone Vercel instructions](docs/VERCEL_DEPLOYMENT.md). Build the static archive after a clean build with `python3 scripts/package_beta.py /tmp/Intentline-beta.zip` using an unused output path.
+Choose **Explore real example** or analyze a public URL. Review confirmed and potential findings, then open **Discovery report** for technical detail. See [validation](docs/PASS_17_VALIDATION.md) and [standalone Vercel instructions](docs/VERCEL_DEPLOYMENT.md). Build the static archive after a clean build with `python3 scripts/package_beta.py /tmp/Intentline-beta.zip` using an unused output path.
 
 ## Analyze a public GitHub repository
 

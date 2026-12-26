@@ -646,7 +646,7 @@ function Guide({
           Paste a public GitHub URL. Choose a branch if the default has no
           styles. Open View source on a finding and Preview fix to check the
           change. Discovery report contains the full review and export controls.
-          Explore synthetic demo works without GitHub.
+          Explore real example works without GitHub.
         </p>
         <h3>Check an expectation</h3>
         <p>
@@ -680,6 +680,7 @@ function Guide({
 function App() {
   const [exceptions, setExceptions] = useState(new Set<number>());
   const [technical, showTechnical] = useState(false);
+  const [retry, setRetry] = useState<Result["retry"]>(null);
   const [home, showHome] = useState(true);
   const [live, finish] = useState<Result | null>(null);
   const [tab, choose] = useState("review");
@@ -808,9 +809,11 @@ function App() {
           <>
             {error && <p role="alert">{error}</p>}
             <Entry
+              initial={retry}
               done={(r) => {
                 request.current++;
                 showHome(false);
+                setRetry(null);
                 finish(r);
                 showTechnical(false);
                 setExceptions(new Set());
@@ -831,6 +834,7 @@ function App() {
                 set({ name: "Sample report", report: sample });
                 reset((n) => n + 1);
                 fail("");
+                setRetry(null);
                 showHome(true);
               }}
             >
@@ -840,6 +844,52 @@ function App() {
               <Live.Provider value={live}>
                 <div className="intro">
                   <h1 tabIndex={-1}>{live.repo}</h1>
+                  {live.saved && (
+                    <p>
+                      Saved real-world analysis · {live.saved} ·{" "}
+                      <a href={"https://github.com/" + live.repo}>Simple.css</a>{" "}
+                      at{" "}
+                      <a
+                        href={
+                          "https://github.com/" +
+                          live.repo +
+                          "/commit/" +
+                          live.commit
+                        }
+                      >
+                        {live.commit.slice(0, 8)}
+                      </a>
+                      . The highlighted link stayed blue in dark mode.{" "}
+                      <a
+                        href={
+                          "https://github.com/" +
+                          live.repo +
+                          "/commit/77d442224efc15854472cabf826b02980be7c875"
+                        }
+                      >
+                        Upstream fixed it
+                      </a>{" "}
+                      using the theme accent. This historical check uses that
+                      correction as evidence.
+                    </p>
+                  )}
+                  {live.retry && (
+                    <p role="status">
+                      {live.metrics.transfer?.retry || live.issues[0]}{" "}
+                      <button
+                        onClick={() => {
+                          if (replace()) {
+                            setRetry(live.retry);
+                            finish(null);
+                            showHome(true);
+                            reset((n) => n + 1);
+                          }
+                        }}
+                      >
+                        Retry with these settings
+                      </button>
+                    </p>
+                  )}
                 </div>
                 {error && <p role="alert">{error}</p>}
                 <div hidden={technical}>

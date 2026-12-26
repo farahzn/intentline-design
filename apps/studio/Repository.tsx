@@ -17,15 +17,22 @@ import {
 import { reviewPatterns } from "@intentline/engine/review";
 import type { Location } from "@intentline/engine";
 import type { Result } from "./analysis.worker";
-import { permalink, target } from "./github";
+import savedReport from "./showcase.json?raw";
+import { permalink, target, type Input } from "./github";
 
 export const Live = createContext<Result | null>(null);
 
-export function Entry({ done }: { done: (r: Result) => void }) {
-  const [url, setUrl] = useState(""),
-    [scope, setScope] = useState(""),
-    [branch, setBranch] = useState(""),
-    [exclusions, exclude] = useState("");
+export function Entry({
+  done,
+  initial,
+}: {
+  initial: Input | null;
+  done: (r: Result) => void;
+}) {
+  const [url, setUrl] = useState(initial?.url ?? ""),
+    [scope, setScope] = useState(initial?.scope ?? ""),
+    [branch, setBranch] = useState(initial?.branch ?? ""),
+    [exclusions, exclude] = useState(initial?.exclusions ?? "");
   const [stage, progress] = useState(""),
     [error, fail] = useState("");
   const pending = useRef<Worker | null>(null);
@@ -45,7 +52,29 @@ export function Entry({ done }: { done: (r: Result) => void }) {
   function run(demo = false) {
     fail("");
     try {
-      setName(demo ? "Market · Synthetic demo" : target(url).repo);
+      if (!demo) target(url);
+      setName(
+        demo
+          ? "Market · Synthetic demo"
+          : url
+              .trim()
+              .replace(
+                /^(?:https:\/\/)?(?:www\.)?github\.com\//i,
+                "https://github.com/",
+              ),
+      );
+      let checkpoint: Result | undefined;
+      function recover(reason: string) {
+        stop();
+        if (!checkpoint) {
+          fail(reason);
+          return;
+        }
+        checkpoint.retry = { url, branch, scope, exclusions };
+        checkpoint.issues.unshift(reason);
+        done(checkpoint);
+      }
+      const launched = performance.timeOrigin + performance.now();
       const worker = new Worker(
         new URL("./analysis.worker.ts", import.meta.url),
         { type: "module" },
@@ -54,21 +83,21 @@ export function Entry({ done }: { done: (r: Result) => void }) {
       progress(demo ? "Opening the sample project" : "Connecting to GitHub");
       const timeout = setTimeout(() => {
         if (pending.current === worker) {
-          stop();
-          fail("Analysis exceeded 60 seconds. Exclude folders and retry.");
+          recover("Analysis timed out. Retry this scan.");
         }
       }, 60000);
       worker.onerror = () => {
         if (pending.current === worker) {
           clearTimeout(timeout);
-          stop();
-          fail(
-            "The analysis worker stopped. Choose a smaller folder under Branch, scope and exclusions, or reload Studio.",
-          );
+          recover("Analysis worker stopped. Retry this scan or reload Studio.");
         }
       };
       worker.onmessage = ({ data }) => {
         if (pending.current !== worker) return;
+        if (data.checkpoint) {
+          checkpoint = data.checkpoint;
+          return;
+        }
         if (data.stage) {
           progress(data.stage);
           return;
@@ -76,9 +105,9 @@ export function Entry({ done }: { done: (r: Result) => void }) {
         clearTimeout(timeout);
         stop();
         if (data.result) done(data.result);
-        else fail(data.error);
+        else recover(data.error);
       };
-      worker.postMessage({ url, branch, exclusions, scope, demo });
+      worker.postMessage({ url, branch, exclusions, scope, demo, launched });
     } catch (e) {
       stop();
       fail(e instanceof Error ? e.message : "Unable to start analysis.");
@@ -94,7 +123,8 @@ export function Entry({ done }: { done: (r: Result) => void }) {
           <i />
           <i />
         </div>
-        <h1>Analyzing {name}</h1>
+        <h1>Analyzing</h1>
+        <small>{name}</small>
         <p role="status">{stage}</p>
         <button
           autoFocus
@@ -215,8 +245,21 @@ export function Entry({ done }: { done: (r: Result) => void }) {
         </div>
       </form>
       <div className="examples">
-        <button className="demo" onClick={() => run(true)}>
-          Explore synthetic demo <ArrowRight size={16} />
+        {location.hash === "#synthetic-test" && (
+          <button onClick={() => run(true)}>Explore synthetic demo</button>
+        )}
+        <button
+          className="demo"
+          onClick={() => {
+            const saved = JSON.parse(savedReport);
+            done({
+              ...saved,
+              excerpts: new Map(saved.excerpts),
+              fixes: new Map(saved.fixes),
+            });
+          }}
+        >
+          Explore real example <ArrowRight size={16} />
         </button>
         <details className="examplesMenu">
           <summary>Public examples</summary>
@@ -285,7 +328,14 @@ export function Overview({
               : "Analysis finished"}
         </strong>
         <span>
-          {r.requests} requests · {(r.elapsed / 1000).toFixed(1)} s
+          {r.saved ? (
+            "Saved analysis"
+          ) : (
+            <>
+              {r.requests} API requests · {r.metrics.transfer?.rawRequests ?? 0}{" "}
+              file reads · {(r.elapsed / 1000).toFixed(1)} s
+            </>
+          )}
         </span>
       </div>
       <p>
@@ -299,6 +349,18 @@ export function Overview({
         conditional rules · {r.imports.length} imports · {r.system.json.length}{" "}
         JSON tokens
       </p>
+      {r.metrics.transfer?.budget.remaining != null && (
+        <p>
+          GitHub reports {r.metrics.transfer.budget.remaining} API requests
+          remaining
+          {r.metrics.transfer.budget.reset
+            ? " · resets " +
+              new Date(
+                r.metrics.transfer.budget.reset * 1000,
+              ).toLocaleTimeString()
+            : ""}
+        </p>
+      )}
       {r.system.json.length > 0 && (
         <details>
           <summary>JSON token inventory</summary>
@@ -358,8 +420,10 @@ export function Overview({
             " lengths."
           : "No CSS token definitions found in scope. Review repeated literals as opportunities for shared tokens."}{" "}
         {r.configured
-          ? r.enforcement.matched +
-            " matching checks from intentline.json. Baselines and blocking policies remain CLI-only."
+          ? r.saved
+            ? "Historical check based on the upstream correction."
+            : r.enforcement.matched +
+              " matching checks from intentline.json. Baselines and blocking policies remain CLI-only."
           : "No usable root intentline.json. Design intent is unverified."}
       </p>
       {problems.length > 0 && (
@@ -517,7 +581,12 @@ export function Fix({
         <li>Replace just this declaration. Keep any priority flag.</li>
         <li>Check each theme and rescan the updated branch.</li>
       </ol>
-      {!live&&<p>Report values only. Confirm the original formatting and available tokens in source.</p>}
+      {!live && (
+        <p>
+          Report values only. Confirm the original formatting and available
+          tokens in source.
+        </p>
+      )}
       <b>Replace</b>
       <pre>{verified?.before ?? property + ": " + value + ";"}</pre>
       <b>With</b>

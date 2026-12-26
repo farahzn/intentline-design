@@ -10,7 +10,7 @@ The build is static. A visitor opens one HTTPS origin in a current browser. No v
 
 | Setting | Value |
 |---|---|
-| Source | farahzn/intentline-design, feature/pass-18-experience-refinement, exact approved green SHA |
+| Source | farahzn/intentline-design, feature/pass-19-scan-reliability, exact approved green SHA |
 | Root directory | Repository root, leave blank |
 | Framework preset | Other, no auto-detection |
 | Node | 24.x |
@@ -25,7 +25,7 @@ The build is static. A visitor opens one HTTPS origin in a current browser. No v
 Use Vercel CLI from a clean checkout. Select a personal Hobby scope, a new unlinked project, and the settings above. Avoid importing via the Git dashboard before approval since that can trigger deployment. Operator commands after approval:
 
 ```sh
-git switch feature/pass-18-experience-refinement
+git switch feature/pass-19-scan-reliability
 git rev-parse HEAD
 git status --short
 npm ci --ignore-scripts
@@ -40,8 +40,8 @@ For a source-free deployment the supplied static archive contains a separate ver
 
 ## Acceptance and rollback
 
-1. Open the production alias in a fresh signed-out profile, including mobile. Reject any sign-in challenge, worker MIME error, CSP failure or dependence on a development origin. Verify hard refresh, local fonts, demo and the network panel. Only GitHub API calls should leave the origin during public scans.
-2. With Playwright 1.56 and Chromium installed in the QA checkout, run `python3 apps/studio/verify_beta.py https://YOUR-APP.vercel.app` against the approved URL. This uses a fresh browser, grants test clipboard access, downloads JSON in a temporary profile and consumes about 32 anonymous API requests. The upstream fixture can change. Inspect its new revision before updating any expected value.
+1. Open the production alias in a fresh signed-out profile, including mobile. Reject any sign-in challenge, worker MIME error, CSP failure or dependence on a development origin. Verify hard refresh, local fonts, demo and the network panel. Only GitHub REST and pinned raw file calls should leave the origin during public scans.
+2. With Playwright 1.56 and Chromium installed in the QA checkout, run `python3 apps/studio/verify_beta.py https://YOUR-APP.vercel.app` against the approved URL. This uses a fresh browser, grants test clipboard access, downloads JSON in a temporary profile and consumes three REST requests and up to 32 raw file reads. The upstream fixture can change. Inspect its new revision before updating any expected value.
 3. Open the pinned GitHub link manually. Confirm the declaration, compare the colors and paste into a scratch document. Repeat without clipboard permission. Verify export, reimport, restore and repository switching. Test Safari and mobile devices. Record evidence before sharing.
 4. If checks fail, remove the public alias or restrict access immediately. Use Vercel rollback to the last verified deployment if one exists. Reverify the alias and never rewrite Git history.
 

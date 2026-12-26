@@ -1127,6 +1127,7 @@ h1:focus {
   border-radius: var(--panel);
   overflow-wrap: anywhere;
 }
+.scanning small {display:block;font-size:.875rem;overflow-wrap:anywhere;margin-top:8px;opacity:.8}
 .scanning button,
 .scanning p,
 .scanner {

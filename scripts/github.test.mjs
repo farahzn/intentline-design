@@ -9,9 +9,21 @@ const meta = {
   default_branch: "feat/test",
 };
 const branch = { name: meta.default_branch, commit: { sha } };
-const file = { type: "blob", mode: "100644", path: "a.css", sha, size: 3 };
+import { createHash } from "node:crypto";
+function id(text) {
+  return createHash("sha1")
+    .update("blob " + Buffer.byteLength(text) + "\0" + text)
+    .digest("hex");
+}
+const file = {
+  type: "blob",
+  mode: "100644",
+  path: "a.css",
+  sha: id("a{}"),
+  size: 3,
+};
 const tree = { tree: [file], truncated: false };
-const blob = { sha, encoding: "base64", content: btoa("a{}") };
+const blob = "a{}";
 function stub(t, ...responses) {
   const calls = [];
   t.mock.method(globalThis, "fetch", async (path, options) => {
@@ -20,7 +32,11 @@ function stub(t, ...responses) {
     if (next instanceof Error) throw next;
     return typeof next === "number"
       ? new Response(null, { status: next })
-      : Response.json(next);
+      : next instanceof Response
+        ? next
+        : path.startsWith("https://raw.")
+          ? new Response(next)
+          : Response.json(next);
   });
   return calls;
 }
@@ -67,12 +83,9 @@ test("anonymous pinned reads, explicit exclusion, partial oversized and unsafe f
   assert.equal(r.sources[0].source, "a{}");
   assert.deepEqual(
     calls.map((c) => c[0]),
-    [
-      "",
-      "/branches/feat%2Ftest",
-      "/git/trees/" + sha + "?recursive=1",
-      "/git/blobs/" + sha,
-    ].map((p) => "https://api.github.com/repos/acme/demo" + p),
+    ["", "/branches/feat%2Ftest", "/git/trees/" + sha + "?recursive=1"]
+      .map((p) => "https://api.github.com/repos/acme/demo" + p)
+      .concat("https://raw.githubusercontent.com/acme/demo/" + sha + "/a.css"),
   );
   for (const [, o] of calls) {
     assert.equal(o.credentials, "omit");
@@ -95,7 +108,9 @@ test("stop before exceeding anonymous request budget", async (t) => {
     ...Array(32).fill(blob),
   );
   const r = await run();
-  assert.equal(r.requests, 35);
+  assert.equal(r.requests, 3);
+  assert.equal(r.transfer.rawRequests, 1);
+  assert.equal(r.sources.length, 32);
   assert.equal(r.skipped.length, 2);
 });
 for (const [name, responses, reason, input] of [
@@ -107,11 +122,7 @@ for (const [name, responses, reason, input] of [
   ["branch", [meta], /valid branch/, { branch: "../main" }],
   ["truncated", [meta, branch, { ...tree, truncated: true }], /truncated/],
   ["duplicate", [meta, branch, { ...tree, tree: [file, file] }], /duplicate/],
-  [
-    "identity",
-    [meta, branch, tree, { ...blob, sha: "b".repeat(40) }],
-    /identity/,
-  ],
+  ["identity", [meta, branch, tree, "b{}"], /identity/],
   ["response cap", ["x".repeat(262145)], /limit/],
 ])
   test("reject " + name, async (t) => {
@@ -178,18 +189,15 @@ test("scope and transitive local imports stay in the pinned tree", async (t) => 
       tree: files.map((path, i) => ({
         ...file,
         path,
-        sha: String(i).repeat(40),
+        sha: id(i ? blob : css),
         size: i ? 3 : css.length,
       })),
     },
-    ...[0, 1, 2, 5, 4, 3].map((i) => ({
-      ...blob,
-      sha: String(i).repeat(40),
-      content: i ? blob.content : btoa(css),
-    })),
+    css,
+    blob,
   );
   const r = await run({ scope: "src" });
-  assert.equal(calls.length, 9);
+  assert.equal(calls.length, 5);
   assert.equal(r.ignored, 1);
   assert.deepEqual(
     r.imports.map((e) => [e.to, e.conditional]),
@@ -243,4 +251,30 @@ test("recognize supported JSON leaves and aliases without fabricating CSS names"
     ),
     undefined,
   );
+});
+test("stop when GitHub reports zero remaining", async (t) => {
+  const calls = stub(
+    t,
+    Response.json(meta, {
+      headers: {
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 60),
+      },
+    }),
+  );
+  await assert.rejects(run(), /Retry after/);
+  assert.equal(calls.length, 1);
+});
+test("preserve successful files when a sibling times out", async (t) => {
+  stub(
+    t,
+    meta,
+    branch,
+    { ...tree, tree: [file, { ...file, path: "b.css", sha: id("b{}") }] },
+    blob,
+    new DOMException("timeout", "TimeoutError"),
+  );
+  const r = await run();
+  assert.equal(r.sources.length, 1);
+  assert.match(r.transfer.retry, /connection|timed out/);
 });
