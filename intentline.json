@@ -2,12 +2,12 @@
   "tokens": {
     "--canvas": {
       "kind": "color",
-      "value": "#f8f7f0",
+      "value": "#ffffff",
       "role": "canvas"
     },
     "--surface": {
       "kind": "color",
-      "value": "#fffefa",
+      "value": "#ffffff",
       "role": "surface"
     },
     "--ink": {
@@ -22,7 +22,7 @@
     },
     "--line": {
       "kind": "color",
-      "value": "#d5ddd2",
+      "value": "#dfe4e1",
       "role": "line"
     },
     "--control": {
@@ -47,7 +47,7 @@
     },
     "--subtle": {
       "kind": "color",
-      "value": "#f1f3eb",
+      "value": "#f6f7f5",
       "role": "subtle"
     },
     "--warning": {

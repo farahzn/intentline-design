@@ -144,3 +144,103 @@ test("accept copied branch links and normalize only supported public URLs", asyn
   await run({ url: url + "/tree/feat/test" });
   assert.ok(calls[1][0].endsWith("/branches/feat%2Ftest"));
 });
+
+test("scope and transitive local imports stay in the pinned tree", async (t) => {
+  const { relativeStyle } = await import("../apps/studio/github.ts");
+  assert.equal(
+    relativeStyle("src/pages/card.css", "../tokens.css"),
+    "src/tokens.css",
+  );
+  for (const p of [
+    "../../outside.css",
+    "https://example.net/style.css",
+    "/private.css",
+    "evil.css?query",
+  ])
+    assert.equal(relativeStyle("src/a.css", p), undefined);
+  const css =
+    '@import "tailwindcss";@import "./z.css";@import "./y.css" print;';
+  const files = [
+    "src/index.css",
+    "src/b.css",
+    "src/c.css",
+    "src/d.css",
+    "src/y.css",
+    "src/z.css",
+    "other/a.css",
+  ];
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    {
+      ...tree,
+      tree: files.map((path, i) => ({
+        ...file,
+        path,
+        sha: String(i).repeat(40),
+        size: i ? 3 : css.length,
+      })),
+    },
+    ...[0, 1, 2, 5, 4, 3].map((i) => ({
+      ...blob,
+      sha: String(i).repeat(40),
+      content: i ? blob.content : btoa(css),
+    })),
+  );
+  const r = await run({ scope: "src" });
+  assert.equal(calls.length, 9);
+  assert.equal(r.ignored, 1);
+  assert.deepEqual(
+    r.imports.map((e) => [e.to, e.conditional]),
+    [
+      ["src/z.css", false],
+      ["src/y.css", true],
+    ],
+  );
+  assert.equal(r.sources[3].fileName, "src/z.css");
+  assert.match(r.skipped[0], /unsupported import/);
+});
+
+test("recognize supported JSON leaves and aliases without fabricating CSS names", async () => {
+  const { recognize, compatible, patch } =
+    await import("../apps/studio/evidence.ts");
+  const e = recognize([
+    {
+      fileName: "tokens.json",
+      source: JSON.stringify({
+        color: { ink: { $value: "#123456" }, muted: { value: "{color.ink}" } },
+      }),
+    },
+    {
+      fileName: "a.css",
+      source:
+        "html{--base:#123456;--ink:var(--base)}.a{color:var(--ink)!important}",
+    },
+  ]);
+  assert.deepEqual(
+    e.json.map((t) => t.name),
+    ["color.ink", "color.muted"],
+  );
+  assert.equal(e.references.get("--ink"), "--base");
+  assert.equal(e.declarations.size, 2);
+  assert.equal(compatible("gap", "#123456"), false);
+  assert.equal(compatible("color", "10px"), false);
+  assert.equal(compatible("padding", "8px"), true);
+  for (const path of ["../evil.css", "a b.css", "x.tsx"])
+    assert.equal(
+      patch(sha, path, "color:red;\n", 1, "color:red;", "color: var(--ink);"),
+      undefined,
+    );
+  assert.equal(
+    patch(
+      sha,
+      "a.css",
+      "color:red;\ncolor:red;\n",
+      1,
+      "color:red;",
+      "color: var(--ink);",
+    ),
+    undefined,
+  );
+});

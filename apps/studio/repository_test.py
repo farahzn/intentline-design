@@ -27,7 +27,9 @@ def exercise_repository(browser, origin):
         if route.request.url.endswith("/pending"):
             # Keep the first request pending until the worker is terminated.
             return
-        route.fulfill(json=responses.pop(0), headers={"Access-Control-Allow-Origin": "*"})
+        key = route.request.url.split("/")[-1]
+        index = next((i for i, data in enumerate(responses) if data.get("sha") == key), 0)
+        route.fulfill(json=responses.pop(index), headers={"Access-Control-Allow-Origin": "*"})
 
     page.context.route("https://api.github.com/**", github)
     page.goto(origin)
@@ -75,6 +77,49 @@ def exercise_repository(browser, origin):
     expect(page.locator("h1")).to_have_text("acme/clean")
     expect(page.locator(".results .warning")).to_have_count(0)
     assert not responses
+    # A configured semantic correction with a pinned, unconditional local import.
+    import json
+    from tempfile import TemporaryDirectory
+    from pathlib import Path
+    from subprocess import run
+    tokens = {"--ink":{"kind":"color","value":"#123456","role":"text"},
+              "--line":{"kind":"color","value":"#123456","role":"border"}}
+    rule = {"selector":".title","property":"color","token":"--ink"}
+    config = json.dumps({"tokens":tokens,"themes":{"Day":tokens},"files":{"card.css":[rule]}}).encode()
+    css = b'@import "./tokens.css";\n.title {\n  color:var(--line);\n}\n'
+    palette = b':where(html) {--ink:#123456;--line:#123456}\n'
+    for with_tokens in (True, False):
+        page.get_by_role("button", name="Analyze another").click()
+        files = [("intentline.json",config),("card.css",css)]
+        if with_tokens:
+            files.append(("tokens.css",palette))
+        responses.extend([
+            {"full_name":"acme/ui", "private":False,"default_branch":"main"},
+            {"name":"main","commit":{"sha":commit}},
+            {"truncated":False,"tree":[{"type":"blob","mode":"100644","path":name,"sha":str(i)*40,"size":len(data)} for i,(name,data) in enumerate(files)]},
+            *[{"sha":str(i)*40,"encoding":"base64","content":b64encode(data).decode()} for i,(_,data) in enumerate(files)]
+        ])
+        field.fill("github.com/acme/ui")
+        field.press("Enter")
+        card = page.locator(".finding")
+        card.get_by_text("Preview fix",exact=True).click()
+        if not with_tokens:
+            expect(card.get_by_role("button", name="Copy fix")).to_have_count(0)
+            expect(card).to_contain_text("could not be verified")
+            continue
+        expect(card).to_contain_text("How to fix")
+        expect(card.locator(".correction pre").first).to_have_text("color:var(--line);")
+        expect(card.locator(".correction a")).to_have_attribute("href",f"https://github.com/acme/ui/blob/{commit}/card.css#L3")
+        with page.expect_download() as downloaded:
+            card.get_by_role("button",name="Download patch").click()
+        patch = downloaded.value.path()
+        assert commit in patch.read_text()
+        with TemporaryDirectory() as work:
+            target = Path(work)/"card.css"
+            target.write_bytes(css)
+            run(["git","apply","--check",str(patch)],cwd=work,check=True)
+            run(["git","apply",str(patch)],cwd=work,check=True)
+            assert target.read_bytes() == css.replace(b"color:var(--line);",b"color: var(--ink);")
     page.close()
 
 
@@ -86,6 +131,9 @@ def exercise_demo(browser, origin):
     expect(page.locator(".finding")).to_have_count(5, timeout=25000)
     expect(page.locator(".results .warning:visible")).to_have_count(0)
     expect(page.locator(".overview")).to_be_hidden()
+    page.get_by_role("button",name="Spacing",exact=True).press("Enter")
+    expect(page.locator(".finding")).to_have_count(2)
+    page.get_by_role("button",name="All",exact=True).press("Enter")
     first = page.locator(".finding").first
     first.get_by_text("View source", exact=False).press("Enter")
     expect(first.locator(".place")).to_have_count(2)

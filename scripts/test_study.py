@@ -51,7 +51,7 @@ class StudyTests(TestCase):
             with self.assertRaises(ValueError):
                 collect(root)
             extra.unlink()
-            (root / "Manrope-LICENSE.txt").unlink()
+            (root / "Inter-LICENSE.txt").unlink()
             with self.assertRaises(ValueError):
                 collect(root)
 

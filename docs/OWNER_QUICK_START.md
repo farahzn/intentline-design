@@ -2,13 +2,13 @@
 
 Open the Studio URL in a current browser. Visitors need no installation or account.
 
-1. Select **Explore synthetic demo**. Compare the checkout and save button colors, open **View source** to see both locations and preview the proposed fix. Inspect the caption's different text and border roles in Dark. The icon correction supports **Copy fix**. Paste it into a scratch note.
-2. Select **Analyze another repository** and paste https://github.com/farahzn/recruiter-intelligence-workspace. Select **Analyze repository**. Use **Cancel** to stop. If GitHub limits requests, wait for reset or explore the demo.
+1. Select **Explore synthetic demo**. Filter by Color, Spacing or Semantic tokens. The older samples are in **Quick guide**. Compare the checkout and save button colors, open **View source** to see both locations and preview the proposed fix. Inspect the caption's different text and border roles in Dark. Open the icon role preview for **How to fix** and **Copy fix**. Paste it into a scratch note.
+2. Select **Analyze another repository** and paste https://github.com/farahzn/recruiter-intelligence-workspace. Select **Analyze**. Use **Cancel** to stop. If GitHub limits requests, wait for reset or explore the demo.
 3. At revision cc3d68c the background card groups four occurrences. Open **View source on GitHub** and compare the pinned declaration. **Preview fix** lets you copy a draft only after checking whether --wash should control the color across themes. No files change.
 4. **Discovery report** shows scope, skipped work, tokens and observations. **Export report** downloads a JSON snapshot. **Import report** opens its discovery section for review, without recreating the live cards or GitHub links. The existing 1 MiB and 1,000-row import limits apply, so large exports may be inspection-only.
 5. Record a decision under **Discovery review**, then **Export review** separately. Restore it with the matching discovery report or an identical rescan. Save before switching repositories. Use **Back to findings** to return without losing decisions.
 
-For a small scan use https://github.com/necolas/normalize.css. A partial result without cards is not proof of full consistency. For Intentline itself use https://github.com/farahzn/intentline-design/tree/feature/pass-15-release-readiness. The tested default branch has no supported files.
+Under **Public examples**, select a repository to fill the URL. Open **Branch, scope and exclusions** to limit the scan to a folder such as `src`. For a small scan use https://github.com/necolas/normalize.css. A partial result without cards is not proof of full consistency. For Intentline itself use https://github.com/farahzn/intentline-design/tree/feature/pass-15-release-readiness. The tested default branch has no supported files.
 
 ## Earlier offline trial and optional CLI
 

@@ -56,6 +56,7 @@ function Occurrence({
       {saved?.action === "propose" &&
         options.some((c) => c.id === saved.token) && (
           <Fix
+            location={row.location}
             key={saved.token}
             manual
             property={row.property}

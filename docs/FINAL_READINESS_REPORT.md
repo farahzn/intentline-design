@@ -1,3 +1,7 @@
+# Pass 18 · Controlled evaluation
+
+Owner evaluation GO. Public release on hold pending the [remaining checks](PASS_18_VALIDATION.md) and explicit approval. Earlier assessments below are historical.
+
 # Pass 17 · Standalone candidate
 
 **Owner evaluation GO. Public release on hold.** See the [Pass 17 evidence](PASS_17_VALIDATION.md) and [approval gates](VERCEL_DEPLOYMENT.md). Prior assessments below are historical.

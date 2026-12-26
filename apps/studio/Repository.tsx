@@ -21,14 +21,9 @@ import { permalink, target } from "./github";
 
 export const Live = createContext<Result | null>(null);
 
-export function Entry({
-  done,
-  sample,
-}: {
-  done: (r: Result) => void;
-  sample: (discovery: boolean) => void;
-}) {
+export function Entry({ done }: { done: (r: Result) => void }) {
   const [url, setUrl] = useState(""),
+    [scope, setScope] = useState(""),
     [branch, setBranch] = useState(""),
     [exclusions, exclude] = useState("");
   const [stage, progress] = useState(""),
@@ -68,7 +63,7 @@ export function Entry({
           clearTimeout(timeout);
           stop();
           fail(
-            "The analysis worker stopped. Try a smaller scope or reload Studio.",
+            "The analysis worker stopped. Choose a smaller folder under Branch, scope and exclusions, or reload Studio.",
           );
         }
       };
@@ -83,7 +78,7 @@ export function Entry({
         if (data.result) done(data.result);
         else fail(data.error);
       };
-      worker.postMessage({ url, branch, exclusions, demo });
+      worker.postMessage({ url, branch, exclusions, scope, demo });
     } catch (e) {
       stop();
       fail(e instanceof Error ? e.message : "Unable to start analysis.");
@@ -115,14 +110,10 @@ export function Entry({
     );
   return (
     <div className="landing">
-      <div className="eyebrow">
-        <FolderGit2 size={17} /> Repository analysis
-      </div>
-      <h1>Find design inconsistencies.</h1>
-      <p>
-        Compare colors, spacing and token choices. See what needs attention and
-        jump straight to the code.
-      </p>
+      <h1>
+        Find design inconsistencies<span>.</span>
+      </h1>
+      <p>Compare styles, trace the source and preview a fix.</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -148,30 +139,27 @@ export function Entry({
               spellCheck={false}
             />
           </label>
-          <button className="import" type="submit">
-            Analyze repository <ArrowRight size={17} />
-          </button>
-        </div>
-        <div className="exampleUrl">
           <button
-            type="button"
-
-            onClick={() => {
-              setName("");
-              setUrl("https://github.com/kevquirk/simple.css");
-              setBranch("");
-              exclude("");
-              fail("");
-              document
-                .querySelector<HTMLInputElement>(".urlbar input")
-                ?.focus();
-            }}
+            className="import"
+            type="submit"
+            aria-label="Analyze repository"
           >
-            Use a public example
+            Analyze <ArrowRight size={17} />
           </button>
         </div>
         <details>
-          <summary>Branch and exclusions</summary>
+          <summary>
+            <FolderGit2 size={15} /> Branch, scope and exclusions
+          </summary>
+          <label>
+            Folder
+            <input
+              value={scope}
+              placeholder="All folders"
+              maxLength={512}
+              onChange={(e) => setScope(e.target.value)}
+            />
+          </label>
           <label>
             Branch
             <input
@@ -200,6 +188,16 @@ export function Entry({
 
         {error && (
           <div role="alert">
+            <strong>
+              {/too large|exceeds|limit reached|excessive/i.test(error) &&
+              !error.includes("GitHub’s")
+                ? "Scan size limit"
+                : /connection|reached|denied|request failed|unavailable/i.test(
+                      error,
+                    )
+                  ? "GitHub access"
+                  : ""}
+            </strong>{" "}
             {error}
             <button
               type="button"
@@ -212,8 +210,7 @@ export function Entry({
         <div className="privacy">
           <ShieldCheck size={18} />{" "}
           <span>
-            Public CSS and static TS/TSX styles only. Your browser contacts
-            GitHub directly. No sign-in.
+            Scans public code in your browser. No sign-in or repository changes.
           </span>
         </div>
       </form>
@@ -221,8 +218,32 @@ export function Entry({
         <button className="demo" onClick={() => run(true)}>
           Explore synthetic demo <ArrowRight size={16} />
         </button>
-        <button onClick={() => sample(false)}>Enforcement sample</button>
-        <button onClick={() => sample(true)}>Discovery sample</button>
+        <details className="examplesMenu">
+          <summary>Public examples</summary>
+          {[
+            "farahzn/recruiter-intelligence-workspace",
+            "argyleink/open-props",
+            "kognise/water.css",
+          ].map((repo) => (
+            <button
+              key={repo}
+              onClick={(e) => {
+                e.currentTarget.closest("details")?.removeAttribute("open");
+                setName("");
+                setUrl("https://github.com/" + repo);
+                setScope("");
+                setBranch("");
+                exclude("");
+                fail("");
+                document
+                  .querySelector<HTMLInputElement>(".urlbar input")
+                  ?.focus();
+              }}
+            >
+              {repo}
+            </button>
+          ))}
+        </details>
       </div>
     </div>
   );
@@ -270,6 +291,24 @@ export function Overview({
       <p>
         <GitBranch size={14} /> {r.branch} · <code>{r.commit}</code>
       </p>
+      <p>
+        {r.system.recognized
+          ? "Design-system evidence found"
+          : "No supported system identified"}{" "}
+        · {r.system.aliases} aliases · {r.system.themesDetected} theme or
+        conditional rules · {r.imports.length} imports · {r.system.json.length}{" "}
+        JSON tokens
+      </p>
+      {r.system.json.length > 0 && (
+        <details>
+          <summary>JSON token inventory</summary>
+          {r.system.json.map((t, i) => (
+            <div key={i}>
+              {t.file} · {t.name} · {t.value}
+            </div>
+          ))}
+        </details>
+      )}
       <div className="numbers">
         {[
           [files.length + " / " + r.discovered, "Files parsed / discovered"],
@@ -278,7 +317,7 @@ export function Overview({
             "Analyzed / eligible declarations",
           ],
           [r.enforcement.findings.length, "Confirmed findings"],
-          [potential, "Potential inconsistencies"],
+          [potential, "Discovery candidates"],
           [repeated.length, "Repeated patterns"],
           [
             patterns.filter((p) => p.priority === "First").length,
@@ -291,6 +330,10 @@ export function Overview({
           </div>
         ))}
       </div>
+      <p>
+        Discovery candidates include unresolved references. Only findings with
+        stronger evidence appear in the primary view.
+      </p>
       <p>
         {d.summary.declarations} declarations · {d.summary.unsupported}{" "}
         unresolved · {r.total - potential} informational observations ·{" "}
@@ -370,7 +413,7 @@ export function Overview({
       <div className="examples">
         <button
           onClick={() => {
-            const { excerpts, ...data } = r;
+            const { excerpts, fixes, ...data } = r;
             const link = document.createElement("a");
             link.href = URL.createObjectURL(
               new Blob(
@@ -434,38 +477,80 @@ export function SourceLink({ location }: { location: Location }) {
 }
 
 export function Fix({
+  location,
   property,
   value,
   token,
   manual = false,
 }: {
+  location: Location;
   property: string;
   value: string;
   token: string;
   manual?: boolean;
 }) {
   const [message, set] = useState("");
+  const live = useContext(Live);
+  const verified = live?.fixes.get(JSON.stringify([location, token]));
+  if (live && !verified)
+    return (
+      <p>
+        Check the declaration, token definition, scope and theme mappings in
+        source. A safe replacement could not be verified.
+      </p>
+    );
   if (
     !/^--[a-zA-Z_][\w-]*$/.test(token) ||
     !/^[-a-zA-Z][\w-]*$/.test(property) ||
     property === token
   )
     return null;
-  const text = property + ": var(" + token + ");";
+  const text = verified?.after ?? property + ": var(" + token + ");";
   return (
     <div className="correction">
-      <strong>
-        {manual ? "Your proposed change" : "Suggested correction"}
-      </strong>
-      <p>
-        {manual
-          ? "Verify the token’s role and theme behavior. This draft uses your selection."
-          : "Check the token’s scope before applying this change."}{" "}
-        Preserve any existing !important flag.
-      </p>
-      <pre>
-        {property}: {value};{"\n"}→ {text}
-      </pre>
+      <strong>How to fix</strong>
+      <ol>
+        <li>
+          Open {location.fileName} at line {location.line}.{" "}
+          {manual ? "Confirm the role and scope." : "Check the token scope."}
+        </li>
+        <li>Replace just this declaration. Keep any priority flag.</li>
+        <li>Check each theme and rescan the updated branch.</li>
+      </ol>
+      {!live&&<p>Report values only. Confirm the original formatting and available tokens in source.</p>}
+      <b>Replace</b>
+      <pre>{verified?.before ?? property + ": " + value + ";"}</pre>
+      <b>With</b>
+      <pre>{text}</pre>
+      {verified?.diff && (
+        <button
+          onClick={() => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(
+              new Blob([verified.diff!], { type: "text/plain" }),
+            );
+            a.download = "intentline-" + live?.commit.slice(0, 8) + ".patch";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          }}
+        >
+          Download patch
+        </button>
+      )}
+      {live?.commit && (
+        <a
+          href={permalink(
+            live.repo,
+            live.commit,
+            location.fileName,
+            location.line,
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View source
+        </a>
+      )}
       <button
         onClick={async () => {
           try {

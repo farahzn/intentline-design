@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "apps/studio/dist"
-REQUIRED = {"index.html", "Manrope-LICENSE.txt", "IBM-Plex-Mono-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"}
+REQUIRED = {"index.html", "Inter-LICENSE.txt", "IBM-Plex-Mono-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"}
 
 
 def digest(data):
@@ -27,7 +27,7 @@ def collect(dist):
         if path.is_dir() and name == "assets":
             continue
         if name not in REQUIRED and not re.fullmatch(
-            r"assets/(analysis\.worker-[\w-]+\.js|index-[\w-]+\.(js|css)|(?:manrope|ibm-plex-mono)-[\w-]+\.woff2)", name
+            r"assets/(analysis\.worker-[\w-]+\.js|index-[\w-]+\.(js|css)|(?:inter|ibm-plex-mono)-[\w-]+\.woff2)", name
         ):
             raise ValueError("Unexpected build entry: " + name)
         files[name] = path.read_bytes()

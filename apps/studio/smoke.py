@@ -31,6 +31,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             viewport={"width": width, "height": 900},
         )
         page.goto(f"http://127.0.0.1:{server.server_port}")
+        page.get_by_role("button", name="Quick guide").click()
         page.get_by_role("button", name="Enforcement sample").click()
         expect(page.locator(".row")).to_have_count(6)
         onboarding(page, width)

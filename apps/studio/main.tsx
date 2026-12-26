@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import raw from "./sample.json?raw";
-import "@fontsource-variable/manrope";
+import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import discoveryRaw from "./discovery-sample.json?raw";
 import "./style.css";
@@ -151,6 +151,7 @@ function Preview({ item, themes }: { item: Item; themes: Themes }) {
       </div>
       {recommendation && (
         <Fix
+          location={item.location}
           key={item.observed + item.token}
           token={item.token}
           value={item.observed}
@@ -163,6 +164,7 @@ function Preview({ item, themes }: { item: Item; themes: Themes }) {
           <details>
             <summary>I verified the intended change across themes</summary>
             <Fix
+              location={item.location}
               manual
               property={item.property}
               value={item.observed}
@@ -605,7 +607,13 @@ const snapshotSchema = discoverySchema.extend({
 });
 export type Discovery = z.infer<typeof discoverySchema>;
 const discoverySample = discoverySchema.parse(JSON.parse(discoveryRaw));
-function Guide() {
+function Guide({
+  home,
+  sample,
+}: {
+  home: boolean;
+  sample: (discovery: boolean) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -618,6 +626,21 @@ function Guide() {
           <button>Close guide</button>
         </form>
         <h2 id="guide-title">Start with a sample</h2>
+        {home && (
+          <div className="examples">
+            {[false, true].map((d) => (
+              <button
+                key={String(d)}
+                onClick={() => {
+                  dialog.current?.close();
+                  sample(d);
+                }}
+              >
+                {d ? "Discovery sample" : "Enforcement sample"}
+              </button>
+            ))}
+          </div>
+        )}
         <h3>Analyze public code</h3>
         <p>
           Paste a public GitHub URL. Choose a branch if the default has no
@@ -707,7 +730,20 @@ function App() {
             Intentline <b>Built as intended.</b>
           </div>
           <div className="tools">
-            <Guide />
+            <Guide
+              home={home}
+              sample={(discovery) => {
+                request.current++;
+                set(
+                  discovery
+                    ? { name: "Discovery sample", report: discoverySample }
+                    : { name: "Sample report", report: sample },
+                );
+                showHome(false);
+                fail("");
+                reset((n) => n + 1);
+              }}
+            />
             <button
               className="import"
               onClick={() => document.getElementById("load")?.click()}
@@ -767,22 +803,11 @@ function App() {
           />
         </div>
       </header>
-      <main className="wrap">
+      <main className={home ? "wrap home" : "wrap"}>
         {home ? (
           <>
             {error && <p role="alert">{error}</p>}
             <Entry
-              sample={(discovery) => {
-                request.current++;
-                set(
-                  discovery
-                    ? { name: "Discovery sample", report: discoverySample }
-                    : { name: "Sample report", report: sample },
-                );
-                showHome(false);
-                fail("");
-                reset((n) => n + 1);
-              }}
               done={(r) => {
                 request.current++;
                 showHome(false);

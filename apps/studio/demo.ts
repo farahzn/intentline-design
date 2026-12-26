@@ -67,5 +67,8 @@ export function demo() {
     ignored: 0,
     skipped: [] as string[],
     entries: sources.length,
+    unsupported: 0,
+    scope: "",
+    imports: [] as { from: string; to: string; conditional: boolean }[],
   };
 }

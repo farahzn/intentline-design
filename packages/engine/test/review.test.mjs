@@ -238,3 +238,16 @@ test("repeated color evidence stays within its stylesheet and context", async ()
   assert.equal(scan(".a{background:#fafafa}").length, 0);
   assert.equal(scan(".c{color:#fafafa}").length, 0);
 });
+
+test("recognize low-specificity document token roots while preserving scoped ambiguity", () => {
+  const scan = (selector) =>
+    discover([
+      {
+        fileName: "a.css",
+        source: selector + "{--size:8px;--gap:var(--size)}.x{gap:var(--gap)}",
+      },
+    ]);
+  for (const root of ["html", ":where(html)", ":where(:root)"])
+    assert.equal(scan(root).summary.analyzed, 1);
+  assert.equal(scan(".component").summary.unsupported, 1);
+});

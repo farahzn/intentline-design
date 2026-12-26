@@ -65,7 +65,9 @@ export function inspect(sources: readonly Source[]) {
           };
           if (d.prop.startsWith("--")) {
             if (
-              parent.selector !== ":root" ||
+              ![":root", "html", ":where(html)", ":where(:root)"].includes(
+                parent.selector,
+              ) ||
               parent.parent?.type !== "root" ||
               definitions.has(d.prop)
             )

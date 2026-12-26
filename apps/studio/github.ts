@@ -1,6 +1,12 @@
+import { parse } from "postcss";
 import { z } from "zod";
 
-export type Input = { url: string; branch: string; exclusions: string };
+export type Input = {
+  url: string;
+  branch: string;
+  exclusions: string;
+  scope?: string;
+};
 export type Progress = (stage: string, requests: number) => void;
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const pathOK = (s: string) =>
@@ -24,7 +30,7 @@ export function target(input: string) {
     url,
   );
   const base = match?.[1] ?? url;
-  const repo = repository(base!);
+  const repo = repository(base);
   let branch = "";
   if (match) {
     try {
@@ -127,7 +133,7 @@ async function read(path: string, max: number) {
     if (bytes > max) {
       await reader.cancel();
       throw new ScanError(
-        "GitHub response exceeds the scan limit. Use the local CLI.",
+        "Repository too large for this scan limit. Use local discovery.",
       );
     }
     text += decoder.decode(value, { stream: true });
@@ -140,6 +146,9 @@ export async function retrieve(input: Input, update: Progress) {
     throw new ScanError(
       "The link and branch field disagree. Clear one and retry.",
     );
+  const scope = input.scope?.trim().replace(/\/$/, "") || "";
+  if (scope && !pathOK(scope))
+    throw new ScanError("Choose a relative folder, for example src.");
   const excluded = input.exclusions
     .split(",")
     .map((x) => x.trim().replace(/\/$/, ""))
@@ -191,26 +200,45 @@ export async function retrieve(input: Input, update: Progress) {
       ),
     );
   if (tree.tree.length > 20000)
-    throw new ScanError("Tree exceeds 20,000 entries. Use local discovery.");
+    throw new ScanError(
+      "Repository too large for browser analysis. The tree exceeds 20,000 entries. Use local discovery.",
+    );
   if (tree.truncated)
     throw new ScanError(
       "GitHub returned a truncated tree. Use the CLI for this repository.",
     );
   if (new Set(tree.tree.map((e) => e.path)).size !== tree.tree.length)
     throw new ScanError("Ambiguous duplicate paths in repository tree.");
+  const inScope = (p: string) => !scope || p.startsWith(scope + "/");
+  const unsupported = tree.tree.filter(
+    (e) =>
+      e.type === "blob" &&
+      inScope(e.path) &&
+      /\.(?:scss|sass|less|styl)$/.test(e.path),
+  ).length;
   const all = tree.tree.filter(
     (e) =>
       e.type === "blob" &&
-      (e.path === "intentline.json" || /\.(css|tsx?)$/.test(e.path)),
+      (e.path === "intentline.json" ||
+        /\.(css|tsx?)$/.test(e.path) ||
+        /(?:^|[/.])tokens?\.json$/i.test(e.path)),
   );
   const rank = (p: string) =>
     p === "intentline.json"
       ? 0
-      : p.endsWith(".css")
+      : p.endsWith(".json")
         ? 1
-        : p.endsWith(".tsx")
-          ? 2
-          : 3;
+        : /^(?:docs?|docsite|examples?)\//.test(p)
+          ? 7
+          : /(?:^|\/)(?:index|tokens?|variables[^/]*|theme[^/]*|props\.(?:fonts|sizes|colors))\.css$/i.test(
+                p,
+              )
+            ? 2
+            : p.endsWith(".css")
+              ? 3
+              : p.endsWith(".tsx")
+                ? 4
+                : 5;
   all.sort((a, b) => rank(a.path) - rank(b.path) || (a.path < b.path ? -1 : 1));
   const selected: typeof all = [],
     skipped: string[] = [];
@@ -226,6 +254,7 @@ export async function retrieve(input: Input, update: Progress) {
       /(^|\/)(node_modules|dist|build|coverage|vendor|\.[^/]+)\/|\.min\.css$|\.d\.ts$/.test(
         p,
       ) ||
+      (p !== "intentline.json" && !inScope(p)) ||
       excluded.some((x) => p === x || p.startsWith(x + "/"))
     ) {
       ignored++;
@@ -234,27 +263,47 @@ export async function retrieve(input: Input, update: Progress) {
     if (
       !/^100(644|755)$/.test(e.mode) ||
       e.size === undefined ||
-      e.size > 262144 ||
-      bytes + e.size > 2097152 ||
-      selected.length >= 32
+      e.size > 262144
     ) {
       skipped.push(p.slice(0, 200) + " · size, path or request limit");
       continue;
     }
-    bytes += e.size;
+
     selected.push(e);
   }
   const sources: { fileName: string; source: string }[] = [];
   let config: string | undefined;
-  // Small batches limit parallel API activity and keep ordering stable.
-  for (let i = 0; i < selected.length; i += 3) {
+  const pending = new Map(selected.map((e) => [e.path, e]));
+  const priority = new Set<string>();
+  const imports: { from: string; to: string; conditional: boolean }[] = [];
+  let started = 0;
+  let importLimit = false;
+  while (pending.size && started < 32) {
+    const queue: typeof selected = [];
+    for (const key of [...priority, ...pending.keys()]) {
+      priority.delete(key);
+      const e = pending.get(key);
+      if (!e) continue;
+      pending.delete(key);
+      if (bytes + e.size! > 2097152) {
+        skipped.push(key + " · byte limit");
+        continue;
+      }
+      bytes += e.size!;
+      queue.push(e);
+      if (queue.length === 3 || started + queue.length === 32) break;
+    }
     const batch = await Promise.all(
-      selected.slice(i, i + 3).map(async (e, j) => {
+      queue.map(async (e) => {
+        started++;
         const data = z
           .object({ sha, encoding: z.literal("base64"), content: z.string() })
           .parse(
             await get(
-              "Reading file " + (i + j + 1) + " of " + selected.length,
+              "Reading file " +
+                started +
+                " of up to " +
+                Math.min(selected.length, 32),
               "/git/blobs/" + e.sha,
               524288,
             ),
@@ -277,8 +326,51 @@ export async function retrieve(input: Input, update: Progress) {
       if (f.source === undefined)
         skipped.push(f.fileName + " · binary or invalid text");
       else if (f.fileName === "intentline.json") config = f.source;
-      else sources.push({ fileName: f.fileName, source: f.source });
+      else {
+        sources.push({ fileName: f.fileName, source: f.source });
+        if (!f.fileName.endsWith(".css")) continue;
+        // Only prioritize already validated tree entries. No arbitrary URL fetch.
+        if (!f.source.includes("@")) continue;
+        let root;
+        try {
+          root = parse(f.source);
+        } catch {
+          continue;
+        }
+        let unsupportedImport = false;
+        for (const rule of root.nodes) {
+          if (
+            rule.type === "comment" ||
+            (rule.type === "atrule" && rule.name === "charset")
+          )
+            continue;
+          if (rule.type !== "atrule" || rule.name.toLowerCase() !== "import")
+            break;
+          if (imports.length >= 512) {
+            importLimit = true;
+            break;
+          }
+          const m = /^(?:url\(\s*)?["']([^"']{1,512})["']\s*\)?(.*)$/i.exec(
+            rule.params,
+          );
+          const to = m && relativeStyle(f.fileName, m[1]!);
+          if (!m || !to) {
+            unsupportedImport = true;
+            continue;
+          }
+          imports.push({ from: f.fileName, to, conditional: !!m[2]!.trim() });
+          if (pending.has(to)) priority.add(to);
+        }
+        if (unsupportedImport)
+          skipped.push(f.fileName + " · external or unsupported import");
+      }
   }
+  for (const name of pending.keys()) skipped.push(name + " · request limit");
+  if (importLimit) skipped.push("Import graph limit reached.");
+  const loaded = new Set(sources.map((s) => s.fileName));
+  for (const edge of imports)
+    if (!loaded.has(edge.to)) skipped.push(edge.to + " · import unavailable");
+
   update("Understanding design tokens", requests);
   return {
     repo,
@@ -291,5 +383,23 @@ export async function retrieve(input: Input, update: Progress) {
     ignored,
     skipped,
     entries: tree.tree.length,
+    unsupported,
+    imports,
+    scope,
   };
+}
+
+export function relativeStyle(from: string, path: string) {
+  if (!path.endsWith(".css") || /[:?#%\\]/.test(path) || path.startsWith("/"))
+    return;
+  const segments = from.split("/").slice(0, -1);
+  for (const part of path.split("/")) {
+    if (part === ".") continue;
+    if (part === "..") {
+      if (!segments.length) return;
+      segments.pop();
+    } else segments.push(part);
+  }
+  const to = segments.join("/");
+  return pathOK(to) ? to : undefined;
 }

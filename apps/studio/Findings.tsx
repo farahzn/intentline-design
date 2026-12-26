@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { ArrowRight, CheckCircle2, FileText } from "lucide-react";
-import { Fix, SourceLink } from "./Repository";
+import { Live, Fix, SourceLink } from "./Repository";
 import type { Result } from "./analysis.worker";
 type Item = Result["enforcement"]["findings"][number] & { setting?: string };
 type Row = Result["discovery"]["observations"][number];
@@ -60,6 +60,14 @@ function Places({ places }: { places: Place[] }) {
 }
 function Proposal({ row, token }: { row: Row; token: string }) {
   const [approved, approve] = useState(false);
+  const live = useContext(Live);
+  if (!live?.fixes.has(JSON.stringify([row.location, token])))
+    return (
+      <p>
+        Inspect the token definition and surrounding CSS. Check priority, scope
+        and theme values manually before replacing this declaration.
+      </p>
+    );
   return (
     <>
       <p>
@@ -75,7 +83,13 @@ function Proposal({ row, token }: { row: Row; token: string }) {
         I verified the intended role and themes
       </label>
       {approved && (
-        <Fix manual property={row.property} value={row.value} token={token} />
+        <Fix
+          location={row.location}
+          manual
+          property={row.property}
+          value={row.value}
+          token={token}
+        />
       )}
     </>
   );
@@ -163,6 +177,9 @@ function Card({
                   property +
                   ". This fixed value may stop matching when the token changes. Verify the intended role."}
       </p>
+      {unknown && (
+        <p>Inspect imports and the active theme before defining a new token.</p>
+      )}
       {!unknown && (
         <details>
           <summary>Preview fix</summary>
@@ -186,6 +203,8 @@ export function Findings({
   preview: (item: Item) => ReactNode;
   report: () => void;
 }) {
+  const [filter, select] = useState("All");
+  const [limit, expand] = useState(12);
   const d = r.discovery;
   const confirmed = group<Item>(
     r.enforcement.findings,
@@ -210,6 +229,29 @@ export function Findings({
       ];
     },
   );
+  function category(item: Row | Item) {
+    if ("ruleId" in item && item.ruleId === "invisible-drift")
+      return "Semantic tokens";
+    if (/^(?:font-|letter-spacing|line-height)/.test(item.property))
+      return "Typography";
+    if (/gap|padding|margin|radius/.test(item.property)) return "Spacing";
+    if (/color|background|fill|stroke/.test(item.property)) return "Color";
+    return "Other";
+  }
+  const categories: string[] = [
+    ...new Set([
+      ...confirmed.map((g) => category(g[0]!)),
+      ...potential.map((g) => category(d.observations[g[0]!.index]!)),
+    ]),
+  ];
+  const active = categories.includes(filter) ? filter : "All";
+  const shown = confirmed.filter(
+    (g) => active === "All" || category(g[0]!) === active,
+  );
+  const suggestions = potential.filter(
+    (g) =>
+      active === "All" || category(d.observations[g[0]!.index]!) === active,
+  );
   const unsupported = !d.summary.eligible;
   const partial =
     r.issues.length + d.diagnostics.length + d.summary.unsupported > 0;
@@ -230,13 +272,20 @@ export function Findings({
       </div>
       {partial && (
         <p className="warning">
-          Partial analysis · Some files or values couldn’t be checked.{" "}
+          Partial analysis ·{" "}
+          {r.skipped.some((s) => s.includes("limit"))
+            ? "Scan limit reached. Choose a smaller folder."
+            : "Some files or values couldn’t be checked."}{" "}
           <button onClick={report}>See limitations</button>
         </p>
       )}
       {!confirmed.length && !potential.length && (
         <div className="emptyResult">
-          {unsupported ? (
+          {!r.system.recognized && r.system.unsupported ? (
+            "Unsupported design-system format. Choose a folder with compiled CSS or supported tokens."
+          ) : !r.system.recognized && !unsupported ? (
+            "No recognizable design system detected. Include token definitions or inspect the discovery report."
+          ) : unsupported ? (
             "Check the branch and exclusions. This scan needs CSS or supported static styles."
           ) : exceptions.size ? (
             "No outstanding inconsistencies in this review."
@@ -250,27 +299,45 @@ export function Findings({
           )}
         </div>
       )}
-      {!r.configured && !unsupported && (
-        <p>
-          Only evidence from the scanned styles is available. Project
-          expectations were unavailable.
-        </p>
+      {!r.configured && r.system.recognized && !unsupported && (
+        <p>Design-system evidence found. No explicit project rules.</p>
       )}
-      {confirmed.length > 0 && (
+      {categories.length > 1 && (
+        <div className="filters" role="group" aria-label="Filter findings">
+          {["All", ...categories].map((name) => (
+            <button
+              key={name}
+              onClick={() => {
+                select(name);
+                expand(12);
+              }}
+              aria-pressed={active === name}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.length > 0 && (
         <>
-          <h2>Confirmed · {confirmed.length}</h2>
+          <h2>Confirmed · {shown.length}</h2>
           <div className="cards">
-            {confirmed.map((items, i) => (
-              <Card key={i} item={items[0]!} items={items} preview={preview} />
+            {shown.slice(0, limit).map((items, i) => (
+              <Card
+                key={active + i}
+                item={items[0]!}
+                items={items}
+                preview={preview}
+              />
             ))}
           </div>
         </>
       )}
-      {potential.length > 0 && (
+      {suggestions.length > 0 && (
         <>
-          <h2>Needs review · {potential.length}</h2>
+          <h2>Needs review · {suggestions.length}</h2>
           <div className="cards">
-            {potential.map((list) => {
+            {suggestions.slice(0, limit).map((list) => {
               const items = list.map((l) => d.observations[l.index]!);
               return (
                 <Card
@@ -285,6 +352,11 @@ export function Findings({
             })}
           </div>
         </>
+      )}
+      {Math.max(shown.length, suggestions.length) > limit && (
+        <button className="try" onClick={() => expand((n) => n + 12)}>
+          Show more findings
+        </button>
       )}
     </div>
   );

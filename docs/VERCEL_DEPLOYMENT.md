@@ -10,7 +10,7 @@ The build is static. A visitor opens one HTTPS origin in a current browser. No v
 
 | Setting | Value |
 |---|---|
-| Source | farahzn/intentline-design, feature/pass-17-inconsistency-first, exact approved green SHA |
+| Source | farahzn/intentline-design, feature/pass-18-experience-refinement, exact approved green SHA |
 | Root directory | Repository root, leave blank |
 | Framework preset | Other, no auto-detection |
 | Node | 24.x |
@@ -25,7 +25,7 @@ The build is static. A visitor opens one HTTPS origin in a current browser. No v
 Use Vercel CLI from a clean checkout. Select a personal Hobby scope, a new unlinked project, and the settings above. Avoid importing via the Git dashboard before approval since that can trigger deployment. Operator commands after approval:
 
 ```sh
-git switch feature/pass-17-inconsistency-first
+git switch feature/pass-18-experience-refinement
 git rev-parse HEAD
 git status --short
 npm ci --ignore-scripts

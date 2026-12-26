@@ -1,3 +1,7 @@
+# Pass 18 · Current Studio
+
+White canvas and surfaces, botanical ink and accents, Inter Variable for UI, IBM Plex Mono for evidence. Shared spacing uses a 4px step, 12px gaps and 16px panel insets. Primary controls target 36px on desktop and at least 44px on narrow or coarse-pointer devices. Dark mode remains future work. See the [verification record](PASS_18_VALIDATION.md). Earlier visual audits follow.
+
 # Intentline design-system gap review
 
 ## Pass 13 · Quiet Precision light theme

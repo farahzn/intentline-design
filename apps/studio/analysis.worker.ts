@@ -1,5 +1,6 @@
 import { demo } from "./demo";
-import { analyzeCss, inspect } from "@intentline/engine";
+import { recognize, compatible, patch } from "./evidence";
+import { analyzeCss, inspect, assessResolution } from "@intentline/engine";
 import { visit } from "jsonc-parser";
 import { z } from "zod";
 import { retrieve, ScanError, type Input } from "./github";
@@ -96,14 +97,34 @@ async function scan(input: Input & { demo?: boolean }) {
       if (c === "}") depth = Math.max(0, depth - 1);
     }
   }
-  const { report, leads } = inspect(sources);
+  const { declarations, references, ...evidence } = recognize(sources);
+  const { report, leads } = inspect(
+    sources.filter((s) => !s.fileName.endsWith(".json")),
+  );
   self.postMessage({ stage: "Looking for inconsistencies" });
   const discovery = {
     ...report,
     repository: { repo: meta.repo, commit: meta.commit, branch: meta.branch },
   };
 
-  const issues = [...meta.skipped];
+  const issues = [
+    ...meta.skipped,
+    ...evidence.invalid.map((name) => name + " · unsupported token JSON"),
+  ];
+  if (meta.unsupported)
+    issues.push(
+      meta.unsupported + " Sass, Less or Stylus files outside parser support.",
+    );
+  const themesDetected =
+    evidence.themeRules + meta.imports.filter((e) => e.conditional).length;
+  const supportedTokens = report.tokens.filter((t) => "value" in t);
+  const recognized = !!(
+    evidence.json.length ||
+    supportedTokens.length >= 2 ||
+    (report.tokens.length &&
+      (evidence.uses || themesDetected || evidence.aliases))
+  );
+
   const tokenKinds = { colors: 0, lengths: 0 };
   for (const t of discovery.tokens) {
     if (
@@ -209,16 +230,122 @@ async function scan(input: Input & { demo?: boolean }) {
         text.slice(Math.max(0, column - 61), column + 179),
       );
   }
+  const system = {
+    ...evidence,
+    themesDetected: themesDetected + Object.keys(themes).length,
+    recognized: recognized || configured,
+    unsupported: meta.unsupported > 0 || evidence.invalid.length > 0,
+  };
+  const fixes = new Map<
+    string,
+    { before: string; after: string; diff?: string }
+  >();
+  const byToken = new Map(report.tokens.map((t) => [t.name, t]));
+  const byFile = new Map(sources.map((s) => [s.fileName, s.source]));
+  function reachable(
+    from: string,
+    to: string,
+    seen = new Set<string>(),
+  ): boolean {
+    if (from === to || input.demo) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return meta.imports.some(
+      (e) => !e.conditional && e.from === from && reachable(e.to, to, seen),
+    );
+  }
+  function available(file: string, id: string) {
+    for (let depth = 0; depth <= 32; depth++) {
+      const def = byToken.get(id);
+      if (!def || !("value" in def) || !reachable(file, def.location.fileName))
+        return false;
+      const dep = references.get(id);
+      if (!dep) return true;
+      id = dep;
+    }
+    return false;
+  }
+  for (const row of [...enforcement.findings, ...discovery.observations]) {
+    const { location, property } = row;
+    const key = JSON.stringify(location);
+    const before = declarations.get(key);
+    if (!before || !location.fileName.endsWith(".css")) continue;
+    const finding = "ruleId" in row ? row : undefined;
+    const token =
+      "token" in row
+        ? row.token
+        : row.candidates.length === 1
+          ? row.candidates[0]
+          : undefined;
+    if (!token || !/^--[a-zA-Z_][\w-]*$/.test(token)) continue;
+    const def = byToken.get(token);
+    if (
+      !def ||
+      !("value" in def) ||
+      !compatible(property, def.value) ||
+      !available(location.fileName, token)
+    )
+      continue;
+    if (finding) {
+      if (
+        def.value.toLowerCase() !== finding.expected.toLowerCase() ||
+        assessResolution(finding, themes).level === "withheld"
+      )
+        continue;
+      if (/^var\(/i.test(finding.observed)) {
+        const actual = byToken.get(finding.observedToken ?? "");
+        if (
+          !actual ||
+          !("value" in actual) ||
+          actual.value !== finding.observedValue ||
+          !available(location.fileName, actual.name)
+        )
+          continue;
+      }
+    } else if (
+      !("value" in row) ||
+      !compatible(property, row.value) ||
+      def.value.toLowerCase() !== row.value.toLowerCase()
+    )
+      continue;
+    const after = property + ": var(" + token + ");";
+    const diff =
+      finding &&
+      !Object.hasOwn(finding, "setting") &&
+      assessResolution(finding, themes).level === "high" &&
+      !issues.length &&
+      !report.diagnostics.length &&
+      !report.summary.unsupported &&
+      !meta.ignored &&
+      !meta.scope &&
+      patch(
+        meta.commit,
+        location.fileName,
+        byFile.get(location.fileName)!,
+        location.line,
+        before,
+        after,
+      );
+    fixes.set(JSON.stringify([location, token]), {
+      before,
+      after,
+      ...(diff ? { diff } : {}),
+    });
+  }
   return {
     ...meta,
+    system,
+    fixes,
     leads: leads.filter((l) => {
       const row = discovery.observations[l.index];
       return (
+        system.recognized &&
         row &&
-        (row.reason === "unknown-reference" ||
-          !governed.has(
-            JSON.stringify([row.location.fileName, row.selector, row.property]),
-          ))
+        row.reason === "literal-token-match" &&
+        available(row.location.fileName, row.candidates[0]!) &&
+        !governed.has(
+          JSON.stringify([row.location.fileName, row.selector, row.property]),
+        )
       );
     }),
     issues,
