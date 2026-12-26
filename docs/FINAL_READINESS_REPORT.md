@@ -1,3 +1,13 @@
+# Pass 16 · Browser evaluation
+
+**GO for supervised owner evaluation of small public repositories. NO-GO for public MVP.** Candidate `feature/pass-16-repository-intelligence` descends from d1eb693. See [measurements](REPOSITORY_ANALYSIS.md), [security](SECURITY_MODEL.md) and [branch workflow](https://github.com/farahzn/intentline-design/actions/workflows/intentline.yml?query=branch%3Afeature%2Fpass-16-repository-intelligence). Match the delivered commit to its run before distribution.
+
+- **Purpose** — Five distinct public projects produced source-linked evidence without report preparation. Workspace exposed repeated patterns. The reset stylesheet produced no assumed violations.
+- **Functionality** — Clean npm install with scripts disabled, strict compilation, 35 engine and 30 root tests, production build, five Python study tests and drift passed locally. Drift matched 21 with zero findings or diagnostics. npm audit found zero vulnerabilities, 29 signatures and 16 attestations verified. Vite warned about Lucide use-client directives. Chromium passed three widths and both scripted study orders. A cancellation regression exposed immediate resubmission. Preventing the click default passed the retry test.
+- **Perfection** — Tested pattern expansion by keyboard and clipboard output. Automated axe checks found no violations on sampled entry and overview states, including 320px Sakura. An export contrast issue during transition cleared after removing the transition. These observations cannot establish accessibility or ease of use. Verify Safari, screen readers, physical devices, unaided completion, recovery, ambiguous candidates and quota messaging with people.
+
+Before public access validate adversarial resource use, candidate relevance and independent comprehension of partial results. Confirm licensing, privacy and release controls in the [plan](PRODUCTION_RELEASE_PLAN.md). No independent study or public deployment. The following Pass 15 record is historical.
+
 # Intentline · Pass 15 readiness assessment
 
 **GO for a controlled, supervised trial with synthetic reports. NO-GO for public MVP.** Use the [owner guide](OWNER_QUICK_START.md) and [release plan](PRODUCTION_RELEASE_PLAN.md). No independent participant results were available. Human performance is unmeasured.

@@ -179,3 +179,22 @@ test("dynamic inline placeholders do not establish equal evidence", () => {
     [[0], [1]],
   );
 });
+
+test("typed style constants are parsed without evaluating TS", () => {
+  const r = discover([
+    {
+      fileName: "card.ts",
+      source:
+        'const styles: React.CSSProperties = {color:"#abc",gap:4}; const unrelated={color:"#fff"}; const dynamic:CSSProperties={gap:read()};',
+    },
+  ]);
+  assert.deepEqual(
+    r.observations.map((o) => [o.selector, o.value]),
+    [
+      ["const styles", "#abc"],
+      ["const styles", "4px"],
+      ["const dynamic", "[dynamic]"],
+    ],
+  );
+  assert.equal(r.summary.unsupported, 1);
+});

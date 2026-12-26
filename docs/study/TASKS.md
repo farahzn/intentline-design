@@ -1,6 +1,6 @@
 # Intentline Studio · Participant tasks
 
-Use only the built-in samples. Your facilitator will provide the local Studio address and assign order A or B. You can stop at any point. We are testing the interface. Please mention anything confusing and explain what you think will happen before you act. You can use the built-in guide. Avoid entering personal or project information.
+Select **Enforcement sample** on the opening screen. Use only the built-in samples. Your facilitator will provide the local Studio address and assign order A or B. You can stop at any point. We are testing the interface. Please mention anything confusing and explain what you think will happen before you act. You can use the built-in guide. Avoid entering personal or project information.
 
 ## Start in the explorer
 

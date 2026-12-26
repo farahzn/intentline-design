@@ -1,3 +1,4 @@
+import { SourceLink, Fix } from "./Repository";
 import { serialize, restore } from "./session";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { reviewPatterns, type Decision } from "@intentline/engine/review";
@@ -6,6 +7,21 @@ import type { Discovery } from "./main";
 type Pattern = ReturnType<typeof reviewPatterns>[number];
 
 type Draft = { note: string; token: string };
+function ValuePreview({ value }: { value: string | undefined }) {
+  return (
+    <>
+      {value && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) && (
+        <i className="chip" style={{ backgroundColor: value }} />
+      )}
+      {value && /^\d+(?:\.\d+)?px$/.test(value) && (
+        <i
+          className="length"
+          style={{ width: Math.min(120, parseFloat(value)) }}
+        />
+      )}
+    </>
+  );
+}
 function Occurrence({
   report,
   index,
@@ -36,6 +52,17 @@ function Occurrence({
       <code>
         {row.selector} · {row.property}: {row.value}
       </code>
+      <SourceLink location={row.location} />
+      {saved?.action === "propose" &&
+        options.some((c) => c.id === saved.token) && (
+          <Fix
+            key={saved.token}
+            manual
+            property={row.property}
+            value={row.value}
+            token={saved.token}
+          />
+        )}
       {row.context?.length ? <p>{row.context.join(" → ")}</p> : null}
       <p role="status">
         {saved
@@ -83,8 +110,10 @@ function Occurrence({
             </select>
           </label>
           <p>
-            Enforcement would cover every matching selector and property in this
-            file. Equal literals can still pass a value check.
+            Confirm the intended role before proposing a change. Record a
+            proposal to copy the CSS. Enforcement would cover every matching
+            selector and property in this file. Equal literals can still pass a
+            value check.
           </p>
           <button
             disabled={!token || !note.trim()}
@@ -94,7 +123,10 @@ function Occurrence({
           </button>
         </>
       ) : (
-        <p>No compatible whole-value CSS candidate for a proposal.</p>
+        <p>
+          No compatible whole-value CSS candidate. Check the original design
+          before replacing this value.
+        </p>
       )}
     </fieldset>
   );
@@ -412,7 +444,8 @@ export function DiscoveryList({
               <strong className="priority" data-tier={p.priority}>
                 {p.priority}
               </strong>{" "}
-              {row.property} <code>{row.value}</code> ·{" "}
+              {row.property} <code>{row.value}</code>
+              <ValuePreview value={row.value} /> ·{" "}
               {row.reason.replaceAll("-", " ")} · {indices.length} shown of{" "}
               {p.indices.length}
             </summary>
@@ -421,6 +454,14 @@ export function DiscoveryList({
                 ? "Potential inconsistency"
                 : "Information"}{" "}
               · {p.reasons.join(" ")}
+            </p>
+            <p>
+              {row.reason === "literal-token-match"
+                ? "A fixed value may stop following the system when a token changes. Compare roles before replacing it."
+                : row.reason === "literal-spacing" ||
+                    row.reason === "literal-color"
+                  ? "Consider a shared token if these uses should change together."
+                  : "Check the definition and scope before deciding. Runtime styles may be unavailable."}
             </p>
             {row.dependency && (
               <div className="candidate">
@@ -451,6 +492,7 @@ export function DiscoveryList({
                       {c.id} {c.value}
                     </code>{" "}
                     · {c.status}
+                    <ValuePreview value={c.value} />
                     {c.exact ? " · Exact value" : ""}
                     {c.role && " · Role " + c.role}
                     {row.expectedRole && " · Expected role " + row.expectedRole}

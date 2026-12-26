@@ -19,6 +19,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     executable = which("chromium") if engine == "chromium" and not getenv("GITHUB_ACTIONS") else None
     browser = getattr(pw, engine).launch(executable_path=executable, timeout=60000)
     cli_report, diagnostic = reports()
+    if engine == "chromium":
+        from repository_test import exercise_repository
+        exercise_repository(browser, f"http://127.0.0.1:{server.server_port}")
     for width in (1280, 375, 320):
         page = browser.new_page(
             has_touch=width < 800,
@@ -26,6 +29,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             viewport={"width": width, "height": 900},
         )
         page.goto(f"http://127.0.0.1:{server.server_port}")
+        page.get_by_role("button", name="Enforcement sample").click()
         expect(page.locator(".row")).to_have_count(6)
         onboarding(page, width)
         expect(page.locator(".file")).to_have_count(3)

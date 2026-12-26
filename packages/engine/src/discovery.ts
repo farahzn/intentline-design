@@ -25,7 +25,7 @@ export function discover(sources: readonly Source[]) {
   for (const { fileName, source } of sources) {
     const start = usages.length;
     let declarations = 0;
-    if (fileName.endsWith(".tsx")) {
+    if (/\.tsx?$/.test(fileName)) {
       const inline = inlineStyles(fileName, source);
       if (!inline) diagnostics.push({ fileName, reason: "invalid-tsx" });
       else {

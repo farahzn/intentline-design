@@ -68,7 +68,7 @@ function signature(o: Observation, index: number) {
         .map((v) => scalar(v)?.key ?? v)
     : o.value;
   // Keep unresolved, stateful and inline uses scoped to their original selector.
-  const inline = o.location.fileName.endsWith(".tsx");
+  const inline = /\.tsx?$/.test(o.location.fileName);
   const isolated = inline || !literal || /[:[&]/.test(o.selector);
   return JSON.stringify([
     o.level,

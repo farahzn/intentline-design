@@ -27,16 +27,20 @@ def collect(dist):
         if path.is_dir() and name == "assets":
             continue
         if name not in REQUIRED and not re.fullmatch(
-            r"assets/(index-[\w-]+\.(js|css)|(?:manrope|ibm-plex-mono)-[\w-]+\.woff2)", name
+            r"assets/(analysis\.worker-[\w-]+\.js|index-[\w-]+\.(js|css)|(?:manrope|ibm-plex-mono)-[\w-]+\.woff2)", name
         ):
             raise ValueError("Unexpected build entry: " + name)
         files[name] = path.read_bytes()
     if not REQUIRED.issubset(files) or not all(files.values()):
         raise ValueError("Missing or empty Studio file")
     for suffix in (".js", ".css"):
-        matches = [name for name in files if name.endswith(suffix)]
+        matches = [name for name in files if name.startswith("assets/index-") and name.endswith(suffix)]
         if len(matches) != 1 or matches[0].encode() not in files["index.html"]:
             raise ValueError("Unexpected entry point " + suffix)
+    main = next(data for name, data in files.items() if name.startswith("assets/index-") and name.endswith(".js"))
+    workers = [name for name in files if name.startswith("assets/analysis.worker-")]
+    if len(workers) != 1 or workers[0].encode() not in main:
+        raise ValueError("Missing or unexpected repository worker")
     return {"dist/" + name: data for name, data in files.items()}
 
 
@@ -59,7 +63,7 @@ def build(output):
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT):
         raise ValueError("Build the candidate from a clean checkout")
     files = collect(DIST)
-    files.update(samples(DIST.parent, next(data for name, data in files.items() if name.endswith(".js"))))
+    files.update(samples(DIST.parent, next(data for name, data in files.items() if name.startswith("dist/assets/index-") and name.endswith(".js"))))
     files["TASKS.md"] = (ROOT / "docs/study/TASKS.md").read_bytes()
     files["START.txt"] = (
         "Intentline Studio | Local evaluation only\n"

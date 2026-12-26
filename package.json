@@ -12,7 +12,7 @@
   "scripts": {
     "build": "npm run build -w packages/engine && npm run build -w apps/studio",
     "typecheck": "tsc --noEmit && npm run build -w packages/engine && tsc -p apps/studio",
-    "test": "npm test -w @intentline/engine && node --test scripts/*.test.mjs",
+    "test": "npm test -w @intentline/engine && node --experimental-strip-types --test scripts/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run drift",
     "dev": "npm run build -w packages/engine && npm run dev -w apps/studio",
     "drift": "node scripts/drift.mjs",

@@ -1,5 +1,9 @@
 # Intentline
 
+## Pass 16 · Analyze a public GitHub repository
+
+Paste a public GitHub URL in Studio and select **Analyze repository**. [Start here](docs/OWNER_QUICK_START.md) for a worked example. Read the [scan results](docs/REPOSITORY_ANALYSIS.md), [GitHub limits](docs/GITHUB_INTEGRATION.md) and [security model](docs/SECURITY_MODEL.md). Use local CLI discovery for private projects.
+
 ## Pass 15 — Controlled trial
 
 Start with the [owner quick start](docs/OWNER_QUICK_START.md). Review the [integration audit](docs/FINAL_READINESS_REPORT.md) and [release gates](docs/PRODUCTION_RELEASE_PLAN.md) before distribution.

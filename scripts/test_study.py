@@ -41,6 +41,10 @@ class StudyTests(TestCase):
                 (root / name).write_text("assets/index-x.js assets/index-x.css")
             for suffix in ("css", "js"):
                 (root / "assets" / ("index-x." + suffix)).write_text("sample")
+            with self.assertRaises(ValueError):
+                collect(root)
+            (root / "assets/index-x.js").write_text("assets/analysis.worker-x.js")
+            (root / "assets/analysis.worker-x.js").write_text("sample")
             self.assertIn("dist/index.html", collect(root))
             extra = root / "report.json"
             extra.write_text("{}")

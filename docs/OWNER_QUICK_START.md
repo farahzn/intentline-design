@@ -1,3 +1,20 @@
+# Start in your browser · Pass 16
+
+Open the private Studio preview provided with this build. You need a current browser with JavaScript and internet access for public scans. No installation, account, keys or report download.
+
+1. Paste **https://github.com/farahzn/recruiter-intelligence-workspace** into **Public GitHub repository**. Leave the branch blank. Choose **Analyze repository**. For a smaller test use **Use a public example** then analyze.
+2. Check the commit, parsed files, unresolved counts and skipped items. A partial result covers only the displayed scope. GitHub may limit repeated attempts. Use **Cancel** to stop or **Retry** after correcting a problem.
+3. In **Discovery review**, search for `--wash`. At revision cc3d68c, open the background #fafafa pattern and its file. Compare the values and choose **View source on GitHub**. Return to Studio. An equal color cannot prove intent.
+4. Only when you can justify the role, enter a rationale, choose a proposed token, select **Propose expectation**, then **Copy fix**. For practice use a test rationale, paste into a scratch note and clear the decision. No code is changed. Unsupported matches have no correction.
+5. Export recorded reviews before leaving. To **Restore review**, rerun the same scope on the same branch and commit. A moving branch may prevent recovery. A review export is not a standalone scan.
+6. For confirmed findings choose **Inconsistency explorer** on a configured project. To see cross-theme evidence without a project, choose **Analyze another repository**, then **Enforcement sample**, **Invisible**, and the final row. Check the recommended token. **Import report** remains in the header.
+
+For Intentline itself, use https://github.com/farahzn/intentline-design and enter `feature/pass-15-release-readiness` under **Branch and exclusions** to reproduce the measured scan. The tested default branch has no supported files.
+
+## Earlier offline trial and optional CLI
+
+The following instructions concern the separate Pass 15 archive. They are unnecessary for the browser preview.
+
 # Intentline on your Mac
 
 Allow about one session for the guided tasks. Start with the sample files only. You need Python 3 for the local server and Safari or Chrome. The scanner is optional. No accounts, paid services, API keys or database are needed to run the trial.

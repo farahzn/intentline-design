@@ -1,7 +1,9 @@
+import { Entry, Overview, SourceLink, Fix, Live } from "./Repository";
+import type { Result } from "./analysis.worker";
 import { DiscoveryList } from "./Review";
 import { assessResolution } from "@intentline/engine/confidence";
 import { type Themes } from "@intentline/engine/preview";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -146,6 +148,14 @@ function Preview({ item, themes }: { item: Item; themes: Themes }) {
           ))}
         </ul>
       </div>
+      {recommendation && (
+        <Fix
+          key={item.observed + item.token}
+          token={item.token}
+          value={item.observed}
+          property={item.property}
+        />
+      )}
       <h3>
         <Layers size={18} />
         Cross-theme fix preview
@@ -393,6 +403,7 @@ function Explorer({ report }: { report: typeof sample }) {
                   ? "The values match, but the token roles differ."
                   : "The observed value differs from the expected token value."}
               </p>
+              <p>Extracted values · no component rendering</p>
               <div className="compare">
                 {[item.observedValue ?? item.observed, item.expected].map(
                   (v, i) => (
@@ -447,6 +458,7 @@ function Explorer({ report }: { report: typeof sample }) {
                     {l.fileName}:{l.line}:{l.column}
                   </code>
                   <span>{selector}</span>
+                  <SourceLink location={l} />
                   {status && (
                     <small>
                       {status}
@@ -556,11 +568,18 @@ function Guide() {
           <button>Close guide</button>
         </form>
         <h2 id="guide-title">Start with a sample</h2>
+        <h3>Analyze public code</h3>
+        <p>
+          Paste a public GitHub URL. Choose a branch if the default has no
+          styles. Open a pattern and a source location. For an exact match,
+          check its meaning, choose a token and record a rationale to copy your
+          proposed CSS. Review changes in your editor.
+        </p>
         <h3>Check an expectation</h3>
         <p>
-          In the enforcement sample, choose Invisible. Compare the two roles,
-          then check Dark in the fix preview. The colors can match in one theme
-          and differ in another.
+          Choose Enforcement sample, then Invisible. Compare the two roles, then
+          check Dark in the fix preview. The colors can match in one theme and
+          differ in another.
         </p>
         <h3>Explore without a policy</h3>
         <p>
@@ -586,6 +605,9 @@ function Guide() {
   );
 }
 function App() {
+  const [home, showHome] = useState(true);
+  const [live, finish] = useState<Result | null>(null);
+  const [tab, choose] = useState("review");
   const dirty = useRef(false);
   const request = useRef(0);
   function replace() {
@@ -600,6 +622,12 @@ function App() {
     return true;
   }
   const [revision, reset] = useState(0);
+  useEffect(() => {
+    if (revision && (home || live))
+      document
+        .querySelector<HTMLElement>(home ? ".urlbar input" : "h1")
+        ?.focus();
+  }, [home, revision, live]);
   const [data, set] = useState<{
       name: string;
       report: typeof sample | Discovery;
@@ -670,6 +698,8 @@ function App() {
                     "Limit reports to 1,000 findings or observations and diagnostics combined and 20 themes. Split this report before importing.",
                   );
                 if (!replace()) return;
+                showHome(false);
+                finish(null);
                 set({ name: file.name, report });
                 reset((n) => n + 1);
                 fail("");
@@ -684,72 +714,156 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        <div className="intro">
-          <div>
-            <div className="eyebrow">
-              Studio <span>/</span>{" "}
-              {data.report.mode === "discovery" ? "Discovery" : "Enforcement"}
-            </div>
-            <h1 tabIndex={-1}>
-              {data.report.mode === "discovery"
-                ? "Discovery review"
-                : "Inconsistency explorer"}
-            </h1>
-          </div>
-          {data.report === sample && (
-            <button
-              className="try"
-              onClick={() => {
+        {home ? (
+          <>
+            {error && <p role="alert">{error}</p>}
+            <Entry
+              sample={(discovery) => {
                 request.current++;
-                set({ name: "Discovery sample", report: discoverySample });
-                reset((n) => n + 1);
+                set(
+                  discovery
+                    ? { name: "Discovery sample", report: discoverySample }
+                    : { name: "Sample report", report: sample },
+                );
+                showHome(false);
                 fail("");
-                document.querySelector("h1")?.focus();
+                reset((n) => n + 1);
               }}
-            >
-              Try discovery <ArrowRight size={16} />
-            </button>
-          )}
-        </div>
-        <div className="meta" role="status">
-          <FileCode2 size={16} />
-          <span>
-            {data.name} ·{" "}
-            {data.report.mode === "discovery" ? (
-              <>{data.report.files.length} files · Advisory only</>
-            ) : (
-              <>
-                {data.report.findings.length} findings across{" "}
-                {
-                  new Set(data.report.findings.map((f) => f.location.fileName))
-                    .size
-                }{" "}
-                files
-              </>
-            )}
-          </span>
-          {data.report !== sample && (
+              done={(r) => {
+                request.current++;
+                showHome(false);
+                finish(r);
+                choose(r.enforcement.findings.length ? "checks" : "review");
+                fail("");
+                reset((n) => n + 1);
+              }}
+            />
+          </>
+        ) : (
+          <>
             <button
+              className="newscan"
               onClick={() => {
                 if (!replace()) return;
                 request.current++;
+                finish(null);
                 set({ name: "Sample report", report: sample });
-                document.querySelector<HTMLButtonElement>(".import")?.focus();
                 reset((n) => n + 1);
                 fail("");
+                showHome(true);
               }}
             >
-              {data.report === discoverySample
-                ? "Enforcement sample"
-                : "Restore sample"}
+              ← Analyze another repository
             </button>
-          )}
-        </div>
-        {error && <p role="alert">{error} The previous report remains open.</p>}
-        {data.report.mode === "discovery" ? (
-          <DiscoveryList dirty={dirty} key={revision} report={data.report} />
-        ) : (
-          <Explorer key={revision} report={data.report} />
+            {live ? (
+              <Live.Provider value={live}>
+                <div className="intro">
+                  <h1 tabIndex={-1}>{live.repo}</h1>
+                </div>
+                {error && <p role="alert">{error}</p>}
+                <Overview result={live} tab={tab} choose={choose} />
+                <div hidden={tab !== "review"}>
+                  <DiscoveryList dirty={dirty} report={live.discovery} />
+                </div>
+                <div hidden={tab !== "checks"}>
+                  {live.configured ? (
+                    <Explorer report={live.enforcement} />
+                  ) : (
+                    <p>
+                      Confirmed findings require a valid root intentline.json.
+                      Review discovery observations instead.
+                    </p>
+                  )}
+                </div>
+              </Live.Provider>
+            ) : (
+              <>
+                <div className="intro">
+                  <div>
+                    <div className="eyebrow">
+                      Studio <span>/</span>{" "}
+                      {data.report.mode === "discovery"
+                        ? "Discovery"
+                        : "Enforcement"}
+                    </div>
+                    <h1 tabIndex={-1}>
+                      {data.report.mode === "discovery"
+                        ? "Discovery review"
+                        : "Inconsistency explorer"}
+                    </h1>
+                  </div>
+                  {data.report === sample && (
+                    <button
+                      className="try"
+                      onClick={() => {
+                        request.current++;
+                        set({
+                          name: "Discovery sample",
+                          report: discoverySample,
+                        });
+                        reset((n) => n + 1);
+                        fail("");
+                        document.querySelector("h1")?.focus();
+                      }}
+                    >
+                      Try discovery <ArrowRight size={16} />
+                    </button>
+                  )}
+                </div>
+                <div className="meta" role="status">
+                  <FileCode2 size={16} />
+                  <span>
+                    {data.name} ·{" "}
+                    {data.report.mode === "discovery" ? (
+                      <>{data.report.files.length} files · Advisory only</>
+                    ) : (
+                      <>
+                        {data.report.findings.length} findings across{" "}
+                        {
+                          new Set(
+                            data.report.findings.map(
+                              (f) => f.location.fileName,
+                            ),
+                          ).size
+                        }{" "}
+                        files
+                      </>
+                    )}
+                  </span>
+                  {data.report !== sample && (
+                    <button
+                      onClick={() => {
+                        if (!replace()) return;
+                        request.current++;
+                        set({ name: "Sample report", report: sample });
+                        document
+                          .querySelector<HTMLButtonElement>(".import")
+                          ?.focus();
+                        reset((n) => n + 1);
+                        fail("");
+                      }}
+                    >
+                      {data.report === discoverySample
+                        ? "Enforcement sample"
+                        : "Restore sample"}
+                    </button>
+                  )}
+                </div>
+                {error && (
+                  <p role="alert">{error} The previous report remains open.</p>
+                )}
+                {data.report.mode === "discovery" ? (
+                  <DiscoveryList
+                    dirty={dirty}
+                    key={revision}
+                    report={data.report}
+                  />
+                ) : (
+                  <Explorer key={revision} report={data.report} />
+                )}
+              </>
+            )}
+          </>
         )}
       </main>
     </>

@@ -18,6 +18,7 @@ def rehearse(browser, url, order):
 
     page.route("**/*", local_only)
     page.goto(url)
+    page.get_by_role("button", name="Enforcement sample").click()
     page.get_by_role("button", name="Invisible", exact=False).first.press("Space")
     row = page.locator(".row").filter(has_text="--text-muted")
     row.press("Enter")
@@ -65,6 +66,7 @@ def rehearse(browser, url, order):
         page = browser.new_page(viewport={"width": width, "height": 850})
         page.route("**/*", local_only)
         page.goto(url)
+        page.get_by_role("button", name="Enforcement sample").click()
         page.locator(".try").press("Enter")
         page.locator("#resume").set_input_files(saved)
         expect(page.locator(".review")).to_contain_text("Restored 1 decision")
