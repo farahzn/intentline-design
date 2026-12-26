@@ -39,7 +39,12 @@ def collect(dist):
             raise ValueError("Unexpected entry point " + suffix)
     main = next(data for name, data in files.items() if name.startswith("assets/index-") and name.endswith(".js"))
     workers = [name for name in files if name.startswith("assets/analysis.worker-")]
-    if len(workers) != 1 or workers[0].encode() not in main:
+    if len(workers) != 1:
+        raise ValueError("Missing or unexpected repository worker")
+    # With a relative Vite base the worker resolves beside the entry module.
+    sibling = re.escape(Path(workers[0]).name.encode())
+    reference = rb"""new URL\(([`'"])""" + sibling + rb"""\1,\s*import\.meta\.url\)"""
+    if workers[0].encode() not in main and not re.search(reference, main):
         raise ValueError("Missing or unexpected repository worker")
     return {"dist/" + name: data for name, data in files.items()}
 

@@ -46,6 +46,12 @@ class StudyTests(TestCase):
             (root / "assets/index-x.js").write_text("assets/analysis.worker-x.js")
             (root / "assets/analysis.worker-x.js").write_text("sample")
             self.assertIn("dist/index.html", collect(root))
+            entry = root / "assets/index-x.js"
+            entry.write_text("new URL(`analysis.worker-y.js`,import.meta.url)")
+            with self.assertRaises(ValueError):
+                collect(root)
+            entry.write_text("new URL(`analysis.worker-x.js`,import.meta.url)")
+            self.assertIn("dist/assets/analysis.worker-x.js", collect(root))
             extra = root / "report.json"
             extra.write_text("{}")
             with self.assertRaises(ValueError):
