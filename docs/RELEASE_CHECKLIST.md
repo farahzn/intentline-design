@@ -1,5 +1,11 @@
 # Limited public MVP release checklist
 
+## v0.1 Beta · current gates
+
+- [ ] Verify the [solo owner decision or independent review](BASELINE_GOVERNANCE.md) against the current PR head and base. Historical team requirements below apply to multi-contributor releases.
+- [ ] Check CI, dependency audit and signatures, regression tests, packaged browser workflows, and drift. Reconfirm final owner merge authorization.
+- [ ] Check main after merge and obtain separate owner publication approval for its exact SHA. Follow [Pages instructions](GITHUB_PAGES.md) and verify the deployed URL before sharing.
+
 ## Pass 14 · Internal evaluation candidate
 
 - [x] Run a clean build, audit dependencies and rehearse both study orders in Chromium, including fresh-session restoration.

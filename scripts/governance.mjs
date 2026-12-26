@@ -42,6 +42,51 @@ export function approved(reviews, pr, permissionFor) {
   );
 }
 
+// Explicit opt-in for this personal repository. Never inherit this exception on a fork.
+const repositoryId = 1511412013;
+const ownerId = 244390844;
+const owner = (user) => user?.type === "User" && user.id === ownerId;
+
+export function soloEligible(pr, collaborators, commits, reviews) {
+  return (
+    pr.state === "open" &&
+    pr.base.ref === "main" &&
+    pr.base.repo.id === repositoryId &&
+    pr.head.repo?.id === repositoryId &&
+    owner(pr.base.repo.owner) &&
+    owner(pr.user) &&
+    collaborators.length === 1 &&
+    owner(collaborators[0]) &&
+    collaborators[0].permissions?.admin === true &&
+    commits.length > 0 &&
+    commits.length === pr.commits &&
+    commits.at(-1).sha === pr.head.sha &&
+    commits.every((commit) => owner(commit.author)) &&
+    !reviews.some((review) => review.state === "CHANGES_REQUESTED")
+  );
+}
+
+export function ownerApproval(pr, comments) {
+  // GitHub returns issue comments in ascending ID order. A later owner
+  // directive supersedes an earlier decision, including explicit withdrawals.
+  const decision = comments
+    .filter(
+      (comment) =>
+        owner(comment.user) && /^Intentline-Owner-/.test(comment.body),
+    )
+    .at(-1);
+  const marker = `Intentline-Owner-Approve: ${pr.head.sha} ${pr.base.sha}\n`;
+  const body = decision?.body?.replaceAll("\r\n", "\n");
+  if (
+    decision?.created_at &&
+    decision.created_at === decision.updated_at &&
+    body?.startsWith(marker) &&
+    body.slice(marker.length).trim().length >= 10
+  ) {
+    return decision.id;
+  }
+}
+
 function check() {
   const { pull_request: pr } = JSON.parse(
     readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"),
@@ -68,11 +113,24 @@ function check() {
         encoding: "utf8",
       }),
     );
-  const reviews = api(
-    "/pulls/" + pr.number + "/reviews?per_page=100",
-    "--paginate",
-    "--slurp",
-  ).flat();
+  // Explicit pagination also works on gh versions without --slurp.
+  function list(path) {
+    const rows = [];
+    for (let page = 1; page <= 100; page++) {
+      const batch = api(path + "?per_page=100&page=" + page);
+      if (!Array.isArray(batch)) throw Error("Unexpected GitHub response");
+      rows.push(...batch);
+      if (batch.length < 100) return rows;
+    }
+    throw Error("GitHub review data exceeds the verification limit");
+  }
+  const pull = "/pulls/" + pr.number;
+  const current = api(pull);
+  if (current.head.sha !== pr.head.sha || current.base.sha !== pr.base.sha)
+    throw Error(
+      "Stale PR event. Refresh the review against the current head and base.",
+    );
+  const reviews = list(pull + "/reviews");
   const reviewer = approved(
     reviews,
     pr,
@@ -82,6 +140,41 @@ function check() {
   );
   if (reviewer) {
     console.log("Approved by", reviewer, "for", pr.head.sha);
+    return;
+  }
+  if (
+    current.base.repo.id === repositoryId &&
+    owner(current.user) &&
+    soloEligible(
+      current,
+      list("/collaborators"),
+      list(pull + "/commits"),
+      reviews,
+    )
+  ) {
+    const id = ownerApproval(
+      current,
+      list("/issues/" + pr.number + "/comments"),
+    );
+    if (!id)
+      throw Error(
+        "Solo release eligible. Awaiting a separate owner decision on this PR. " +
+          "Use the following first line and a rationale on the next line, then rerun Governance:\n" +
+          "Intentline-Owner-Approve: " +
+          current.head.sha +
+          " " +
+          current.base.sha,
+      );
+    console.log(
+      "Solo owner approval (no independent review)",
+      current.user.login,
+      "comment",
+      id,
+      "head",
+      current.head.sha,
+      "base",
+      current.base.sha,
+    );
     return;
   }
   throw Error(

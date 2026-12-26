@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Require the approved main revision for manual publication
-        if: github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.approved_sha != github.sha)
+        if: github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/main' || inputs.approved_sha != github.sha || github.actor_id != '244390844' || github.triggering_actor != github.actor)
         run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,14 +49,14 @@ jobs:
         run: STUDIO_BROWSER=firefox python apps/studio/smoke.py
 
       - name: Stage verified Studio for Pages
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha && github.actor_id == '244390844' && github.triggering_actor == github.actor
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: ${{ runner.temp }}/trial/dist
 
   publish:
     needs: drift
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.approved_sha == github.sha && github.actor_id == '244390844' && github.triggering_actor == github.actor
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
