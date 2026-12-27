@@ -1,6 +1,6 @@
 # Safari retrieval investigation
 
-Release remains blocked pending owner testing on native Safari. No change to public hosting.
+The owner reproduced incomplete recovery on native Safari after publication of 3269ccc. Chota stopped at six files with 33 requests still available. The six-file REST cap described below caused this early stop independently of the six-file analysis checkpoint. The new branch removes the recovery cap in favor of the [current request limits](GITHUB_INTEGRATION.md). Historical measurements below describe earlier revisions. A partial report is not functional acceptance.
 
 ## What failed
 
