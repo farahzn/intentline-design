@@ -199,9 +199,9 @@ function Card({
                     " for this property. Review the visual change before replacing the current value."
                   : repeated
                     ? peers +
-                      " selectors in this stylesheet repeat the same " +
+                      " selectors in this stylesheet use the same value for " +
                       property +
-                      " color. It matches " +
+                      ". It matches " +
                       token +
                       ". Check whether they should change together."
                     : peers +
