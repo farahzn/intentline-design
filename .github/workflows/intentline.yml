@@ -8,7 +8,7 @@ on:
         type: string
   pull_request:
   push:
-    branches: [main, feature/pass-10-discovery-engine, feature/pass-11-discovery-intelligence, feature/pass-11-discovery-intelligence-comparison, feature/pass-12-review-reliability, feature/pass-13-product-experience, feature/pass-14-release-validation, feature/pass-15-release-readiness, feature/pass-16-repository-intelligence, feature/pass-17-inconsistency-first, feature/pass-18-experience-refinement, feature/pass-19-scan-reliability, feature/pass-20-github-pages, hotfix/safari-retrieval]
+    branches: [main, feature/pass-10-discovery-engine, feature/pass-11-discovery-intelligence, feature/pass-11-discovery-intelligence-comparison, feature/pass-12-review-reliability, feature/pass-13-product-experience, feature/pass-14-release-validation, feature/pass-15-release-readiness, feature/pass-16-repository-intelligence, feature/pass-17-inconsistency-first, feature/pass-18-experience-refinement, feature/pass-19-scan-reliability, feature/pass-20-github-pages, hotfix/safari-retrieval, fix/recovery-reference]
 permissions:
   contents: read
 jobs:

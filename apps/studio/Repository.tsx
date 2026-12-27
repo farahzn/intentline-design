@@ -31,6 +31,7 @@ export function Entry({
 }) {
   const [url, setUrl] = useState(initial?.url ?? ""),
     [scope, setScope] = useState(initial?.scope ?? ""),
+    [reference, setReference] = useState(initial?.reference ?? ""),
     [branch, setBranch] = useState(initial?.branch ?? ""),
     [exclusions, exclude] = useState(initial?.exclusions ?? "");
   const [stage, progress] = useState(""),
@@ -70,7 +71,7 @@ export function Entry({
           fail(reason);
           return;
         }
-        checkpoint.retry = { url, branch, scope, exclusions };
+        checkpoint.retry = { url, branch, scope, exclusions, reference };
         checkpoint.issues.unshift(reason);
         done(checkpoint);
       }
@@ -85,7 +86,7 @@ export function Entry({
         if (pending.current === worker) {
           recover("Analysis timed out. Retry this scan.");
         }
-      }, 60000);
+      }, 110000);
       worker.onerror = () => {
         if (pending.current === worker) {
           clearTimeout(timeout);
@@ -107,7 +108,15 @@ export function Entry({
         if (data.result) done(data.result);
         else recover(data.error);
       };
-      worker.postMessage({ url, branch, exclusions, scope, demo, launched });
+      worker.postMessage({
+        url,
+        branch,
+        exclusions,
+        scope,
+        reference,
+        demo,
+        launched,
+      });
     } catch (e) {
       stop();
       fail(e instanceof Error ? e.message : "Unable to start analysis.");
@@ -179,8 +188,22 @@ export function Entry({
         </div>
         <details>
           <summary>
-            <FolderGit2 size={15} /> Branch, scope and exclusions
+            <FolderGit2 size={15} /> Design reference, branch, scope and
+            exclusions
           </summary>
+          <label>
+            Design-system reference (optional)
+            <input
+              maxLength={1024}
+              value={reference}
+              placeholder="src/tokens.css or GitHub file URL"
+              onChange={(e) => setReference(e.target.value)}
+            />
+          </label>
+          <p>
+            Leave blank for automatic discovery. Choose CSS or token JSON from
+            the same repository and revision.
+          </p>
           <label>
             Folder
             <input
@@ -321,7 +344,7 @@ export function Overview({
     <section className="overview">
       <div className="between">
         <strong>
-          {problems.length
+          {problems.length || d.summary.unsupported
             ? "Partial analysis"
             : !d.files.length
               ? "No supported files in scope"
@@ -357,6 +380,12 @@ export function Overview({
             <p key={i}>{event}</p>
           ))}
         </details>
+      )}
+      {r.metrics.transfer?.selected != null && (
+        <p>
+          {r.metrics.transfer.retrieved} / {r.metrics.transfer.selected}{" "}
+          selected files retrieved, including any project configuration.
+        </p>
       )}
       {r.metrics.transfer?.budget.remaining != null && (
         <p>

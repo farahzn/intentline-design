@@ -97,12 +97,14 @@ function Proposal({ row, token }: { row: Row; token: string }) {
 function Card({
   items,
   item,
+  referenceIndex,
   peers,
   repeated,
   preview,
 }: {
   items: Place[];
   item: Item | Row;
+  referenceIndex?: number;
   peers?: number;
   repeated?: boolean;
   preview: (item: Item) => ReactNode;
@@ -116,14 +118,23 @@ function Card({
     ? (item.observedValue ?? item.observed)
     : item.value;
   const first = item.location;
-  const dark = useContext(Live)?.themeContrasts?.[JSON.stringify(first)];
-  const title = unknown
-    ? "Unresolved " + property + " token"
-    : role
-      ? "Wrong token role for " + property
-      : confirmed
-        ? "Unexpected " + property
-        : "Fixed " + property + " may bypass a token";
+  const live = useContext(Live);
+  const ref =
+    referenceIndex === undefined
+      ? undefined
+      : live?.referenceReview?.comparisons[referenceIndex];
+  const conflict =
+    !confirmed && item.reason === "reference-definition-conflict";
+  const dark = live?.themeContrasts?.[JSON.stringify(first)];
+  const title = conflict
+    ? "Different definitions of " + item.property
+    : unknown
+      ? "Unresolved " + property + " token"
+      : role
+        ? "Wrong token role for " + property
+        : confirmed
+          ? "Unexpected " + property
+          : "Fixed " + property + " may bypass a token";
   return (
     <article className="finding">
       <div className="eyebrow">
@@ -145,15 +156,18 @@ function Card({
         <ArrowRight aria-hidden="true" size={18} />
         <Value
           label={
-            dark
-              ? "Dark theme candidate"
-              : confirmed
-                ? "Expected"
-                : unknown
-                  ? "Definition"
-                  : "Candidate"
+            conflict
+              ? "Reference"
+              : dark
+                ? "Dark theme candidate"
+                : confirmed
+                  ? "Expected"
+                  : unknown
+                    ? "Definition"
+                    : "Candidate"
           }
           text={
+            ref?.value ??
             dark ??
             (confirmed
               ? item.expected
@@ -165,32 +179,52 @@ function Card({
         />
       </div>
       <p>
-        {unknown
-          ? "This property may lose its value. Check imports, runtime definitions and spelling before changing the reference."
-          : role
-            ? "This uses the " +
-              item.observedRole +
-              " role where the design expects " +
-              item.expectedRole +
-              ". The values match now but may diverge across themes."
-            : confirmed
-              ? "The project specifies " +
-                token +
-                " for this property. Review the visual change before replacing the current value."
-              : repeated
-                ? peers +
-                  " selectors in this stylesheet repeat the same " +
-                  property +
-                  " color. It matches " +
-                  token +
-                  ". Check whether they should change together."
-                : peers +
-                  " other selectors use " +
-                  token +
-                  " for " +
-                  property +
-                  ". This fixed value may stop matching when the token changes. Verify the intended role."}
+        {conflict
+          ? "These root definitions disagree. Check stylesheet order and whether the override is intentional before choosing a value."
+          : ref
+            ? "Multiple selectors use this fixed value. It matches " +
+              ref.name +
+              " in the selected reference. Confirm the intended role before changing it."
+            : unknown
+              ? "This property may lose its value. Check imports, runtime definitions and spelling before changing the reference."
+              : role
+                ? "This uses the " +
+                  item.observedRole +
+                  " role where the design expects " +
+                  item.expectedRole +
+                  ". The values match now but may diverge across themes."
+                : confirmed
+                  ? "The project specifies " +
+                    token +
+                    " for this property. Review the visual change before replacing the current value."
+                  : repeated
+                    ? peers +
+                      " selectors in this stylesheet repeat the same " +
+                      property +
+                      " color. It matches " +
+                      token +
+                      ". Check whether they should change together."
+                    : peers +
+                      " other selectors use " +
+                      token +
+                      " for " +
+                      property +
+                      ". This fixed value may stop matching when the token changes. Verify the intended role."}
       </p>
+      {ref?.line && live?.referenceReview && (
+        <details>
+          <summary>
+            Reference · {live.referenceReview.path}:{ref.line}
+          </summary>
+          <SourceLink
+            location={{
+              fileName: live.referenceReview.path,
+              line: ref.line,
+              column: 1,
+            }}
+          />
+        </details>
+      )}
       {dark && (
         <p>
           The default color matches. In dark mode the token changes to {dark},
@@ -201,7 +235,7 @@ function Card({
       {unknown && (
         <p>Inspect imports and the active theme before defining a new token.</p>
       )}
-      {!unknown && (
+      {!unknown && !conflict && (
         <details>
           <summary>Preview fix</summary>
           {confirmed
@@ -293,6 +327,19 @@ export function Findings({
           Discovery report
         </button>
       </div>
+      {r.referenceReview && (
+        <p>
+          Reference · <code>{r.referenceReview.path}</code> ·{" "}
+          {r.referenceReview.definitions} resolved tokens. Only explicit rules
+          confirm violations.
+        </p>
+      )}
+      {exceptions.size > 0 && (
+        <p>
+          Intentional exceptions · {exceptions.size} recorded in the Discovery
+          report.
+        </p>
+      )}
       {partial && (
         <p className="warning">
           Partial analysis ·{" "}
@@ -369,6 +416,7 @@ export function Findings({
                   key={list[0]!.index}
                   items={items}
                   item={items[0]!}
+                  referenceIndex={list[0]!.index}
                   repeated={list[0]!.repeated}
                   peers={list[0]!.peers}
                   preview={preview}

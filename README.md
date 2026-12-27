@@ -20,6 +20,8 @@ Choose **Explore real example** or analyze a public URL. Review confirmed and po
 
 Paste a public GitHub URL in Studio and select **Analyze repository**. [Start here](docs/OWNER_QUICK_START.md) for a worked example. Read the [scan results](docs/REPOSITORY_ANALYSIS.md), [GitHub limits](docs/GITHUB_INTEGRATION.md) and [security model](docs/SECURITY_MODEL.md). Use local CLI discovery for private projects.
 
+Optional comparison mode accepts a CSS or token JSON reference in the same repository. Try `src/styles.css` for Clinical AI Triage or `src/style.css` for Recruiter Intelligence Workspace. Leave the field blank for automatic discovery. See [reference evidence and recovery budgets](docs/GITHUB_INTEGRATION.md). Compare selected files retrieved, parsed source files and eligible declarations separately.
+
 ## Pass 15 — Controlled trial
 
 Start with the [owner quick start](docs/OWNER_QUICK_START.md). Review the [integration audit](docs/FINAL_READINESS_REPORT.md) and [release gates](docs/PRODUCTION_RELEASE_PLAN.md) before distribution.

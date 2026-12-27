@@ -348,7 +348,7 @@ test("keep siblings and stop retries on a rate-limited batch", async (t) => {
   assert.equal(calls.length, 6);
   assert.match(report.transfer.retry, /limit/);
 });
-test("after a host stall use bounded serial blob reads and mark unfinished work", async (t) => {
+test("after a host stall recover beyond six files when quota remains", async (t) => {
   const values = [..."abcdefgh"].map((c) => c + "{}");
   const files = values.map((s, i) => ({
     ...file,
@@ -366,14 +366,14 @@ test("after a host stall use bounded serial blob reads and mark unfinished work"
     ...values.map((s) => remaining(gitBlob(s))),
   );
   const report = await run();
-  assert.equal(report.sources.length, 6);
-  assert.equal(report.requests, 9);
+  assert.equal(report.sources.length, 8);
+  assert.equal(report.requests, 11);
   assert.equal(report.transfer.rawRequests, 3);
-  assert.equal(calls.length, 12);
-  assert.match(report.transfer.retry, /recovery ended/);
+  assert.equal(calls.length, 14);
+  assert.equal(report.transfer.retry, "");
   assert.equal(
     report.skipped.filter((s) => s.includes("unfinished")).length,
-    2,
+    0,
   );
 });
 
@@ -435,4 +435,102 @@ test("rate denial on primary blob stops the scan, next fresh scan can recover", 
   await assert.rejects(run(), /anonymous request limit/);
   assert.equal(calls.length, 4);
   assert.equal((await run()).sources[0].source, blob);
+});
+
+test("pin reference links to the scanned repository and revision", async () => {
+  const { referencePath } = await import("../apps/studio/github.ts");
+  const ref = (s) => referencePath(s, "acme/demo", "feat/test", sha);
+  for (const s of [
+    "src/theme.css",
+    url + "/blob/feat/test/src/theme.css#L3",
+    "https://raw.githubusercontent.com/acme/demo/" + sha + "/src/theme.css",
+  ])
+    assert.equal(ref(s), "src/theme.css");
+  for (const bad of [
+    "../theme.css",
+    "https://evil.example/x.css",
+    url + "/blob/main/theme.css",
+    url + "/blob/feat/test/%2e%2e/theme.css",
+    "intentline.json",
+    "src/a.js",
+    "https://github.com/acme/other/blob/feat/test/a.css",
+  ])
+    assert.throws(() => ref(bad));
+});
+test("reference wins over scope and missing references fail closed", async (t) => {
+  const files = [
+    file,
+    { ...file, path: "theme/color.json", sha: id("{}"), size: 2 },
+  ];
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    { ...tree, tree: files },
+    "{}",
+    meta,
+    branch,
+    tree,
+  );
+  const report = await run({ reference: "theme/color.json", scope: "src" });
+  assert.ok(calls[3][0].endsWith("/theme/color.json"));
+  assert.equal(report.reference, "theme/color.json");
+  await assert.rejects(
+    run({ reference: "missing.css" }),
+    /Reference unavailable/,
+  );
+});
+test("after raw host failure recovery respects the shared quota reserve", async (t) => {
+  const texts = [..."abcdefgh"].map((c) => c + "{}");
+  const files = texts.map((text, i) => ({
+    ...file,
+    path: String(i).padStart(2, "0") + ".css",
+    sha: id(text),
+  }));
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining({ ...tree, tree: files }, 7),
+    unavailable(),
+    unavailable(),
+    unavailable(),
+    ...texts.map((text, i) => remaining(gitBlob(text), 6 - i)),
+  );
+  const r = await run();
+  assert.equal(r.transfer.retrieved, 4);
+  assert.equal(r.transfer.selected, 8);
+  assert.equal(calls.length, 10);
+  assert.match(r.transfer.retry, /quota low/);
+  assert.equal(r.skipped.filter((p) => p.includes("unfinished")).length, 4);
+});
+test("recover all selected Chota-sized files on a declining anonymous budget", async (t) => {
+  const texts = [..."abcdefghijk"].map((c) => c + "{}");
+  const files = texts.map((text, i) => ({
+    ...file,
+    path: String(i).padStart(2, "0") + ".css",
+    sha: id(text),
+  }));
+  const response = (body, n) =>
+    Response.json(body, {
+      headers: {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": String(n),
+      },
+    });
+  stub(
+    t,
+    meta,
+    branch,
+    response({ ...tree, tree: files }, 39),
+    unavailable(),
+    unavailable(),
+    unavailable(),
+    ...texts.map((text, i) => response(gitBlob(text), 38 - i)),
+  );
+  const r = await run();
+  assert.equal(r.transfer.budget.remaining, 28);
+  assert.equal(r.transfer.blobReads, 11);
+  assert.equal(r.transfer.retrieved, r.transfer.selected);
+  assert.deepEqual(r.skipped, []);
 });

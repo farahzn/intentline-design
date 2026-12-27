@@ -1,3 +1,4 @@
+import { compareReference } from "./reference";
 import { demo } from "./demo";
 import { themeCandidates, recognize, compatible, patch } from "./evidence";
 import { analyzeCss, inspect, assessResolution } from "@intentline/engine";
@@ -230,8 +231,20 @@ export function analyze(
     findings: checks.flatMap((c) => c.findings),
   };
 
+  const referenceReview =
+    "reference" in snapshot && snapshot.reference
+      ? compareReference(snapshot.reference, safe, report)
+      : null;
+  if (referenceReview) {
+    leads.length = 0;
+    for (const index of Object.keys(referenceReview.comparisons).map(Number))
+      leads.push({ index, repeated: true, peers: 0 });
+  }
+  const referenceRows = new Set(
+    referenceReview ? leads.map((l) => discovery.observations[l.index]) : [],
+  );
   const contrasts = new Map<string, string>();
-  if (themesDetected && !report.diagnostics.length) {
+  if (!referenceReview && themesDetected && !report.diagnostics.length) {
     const candidate = themeCandidates(safe);
     for (const [index, row] of discovery.observations
       .slice(0, 1000)
@@ -299,7 +312,7 @@ export function analyze(
   const system = {
     ...evidence,
     themesDetected: themesDetected + Object.keys(themes).length,
-    recognized: recognized || configured,
+    recognized: recognized || configured || !!referenceReview,
     unsupported: meta.unsupported > 0 || evidence.invalid.length > 0,
   };
   const fixes = new Map<
@@ -344,6 +357,12 @@ export function analyze(
           ? row.candidates[0]
           : undefined;
     if (!token || !/^--[a-zA-Z_][\w-]*$/.test(token)) continue;
+    if (
+      !("ruleId" in row) &&
+      referenceReview &&
+      (!referenceRows.has(row) || referenceReview.path.endsWith(".json"))
+    )
+      continue;
     if (!finding && contrasts.has(key)) {
       fixes.set(JSON.stringify([location, token]), {
         before,
@@ -409,15 +428,17 @@ export function analyze(
     ...meta,
     system,
     fixes,
+    referenceReview,
     themeContrasts: Object.fromEntries(contrasts),
     leads: leads.filter((l) => {
       const row = discovery.observations[l.index];
       return (
         system.recognized &&
         row &&
-        row.reason === "literal-token-match" &&
-        (contrasts.has(JSON.stringify(row.location)) ||
-          available(row.location.fileName, row.candidates[0]!)) &&
+        (referenceReview?.comparisons[l.index] ||
+          (row.reason === "literal-token-match" &&
+            (contrasts.has(JSON.stringify(row.location)) ||
+              available(row.location.fileName, row.candidates[0]!)))) &&
         !governed.has(
           JSON.stringify([row.location.fileName, row.selector, row.property]),
         )
@@ -439,6 +460,7 @@ export function analyze(
     },
     retry: transfer?.retry
       ? {
+          reference: input.reference ?? "",
           url: input.url,
           branch: input.branch,
           scope: input.scope ?? "",

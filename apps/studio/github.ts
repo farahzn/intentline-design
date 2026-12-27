@@ -6,6 +6,7 @@ export type Input = {
   branch: string;
   exclusions: string;
   scope?: string;
+  reference?: string;
 };
 export type Progress = (stage: string, requests: number) => void;
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
@@ -83,7 +84,47 @@ export function permalink(
 export class ScanError extends Error {}
 class RateLimit extends ScanError {}
 class TransportError extends ScanError {}
-const maxBlobReads = 6;
+const fileLimit = 32;
+const smallScope = 6;
+
+// Only resolve against the validated tree. Never fetch the URL a visitor pastes.
+export function referencePath(
+  input: string,
+  repo: string,
+  branch: string,
+  commit: string,
+) {
+  let path = input.trim();
+  if (!path) return "";
+  const invalid = () =>
+    new ScanError(
+      "Use a CSS or token JSON path in this repository, or its GitHub URL at the selected branch or commit.",
+    );
+  if (path.includes("://")) {
+    const m =
+      /^https:\/\/(?:github\.com\/([^/]+\/[^/]+)\/blob|raw\.githubusercontent\.com\/([^/]+\/[^/]+))\/([^?#]+)(?:#L\d+(?:-L\d+)?)?$/.exec(
+        path,
+      );
+    if (!m || (m[1] ?? m[2])?.toLowerCase() !== repo.toLowerCase())
+      throw invalid();
+    try {
+      path = decodeURIComponent(m[3]!);
+    } catch {
+      throw invalid();
+    }
+    const prefix = [commit, branch].find((r) => path.startsWith(r + "/"));
+    if (!prefix) throw invalid();
+    path = path.slice(prefix.length + 1);
+  }
+  if (
+    !pathOK(path) ||
+    !/\.(css|json)$/.test(path) ||
+    path === "intentline.json" ||
+    /[?#:]/.test(path)
+  )
+    throw invalid();
+  return path;
+}
 
 type Budget = {
   remaining: number | null;
@@ -230,7 +271,7 @@ export async function retrieve(input: Input, update: Progress) {
       "Use up to 20 comma-separated relative file or folder paths.",
     );
   const begin = performance.now(),
-    deadline = begin + 45000;
+    metadataDeadline = begin + 45000;
   const budget: Budget = { remaining: null, limit: null, reset: null };
   let requests = 0,
     rawRequests = 0;
@@ -247,7 +288,7 @@ export async function retrieve(input: Input, update: Progress) {
       );
     if (++requests > 3) throw new ScanError("Request budget reached.");
     update(stage, requests);
-    return read(repo + path, limit, budget, deadline);
+    return read(repo + path, limit, budget, metadataDeadline);
   };
   const meta = z
     .object({
@@ -295,6 +336,9 @@ export async function retrieve(input: Input, update: Progress) {
     );
   if (new Set(tree.tree.map((e) => e.path)).size !== tree.tree.length)
     throw new ScanError("Ambiguous duplicate paths in repository tree.");
+  const reference = referencePath(input.reference ?? "", repo, branch, commit);
+  // Give slow serial recovery its own bounded window after metadata.
+  const deadline = Math.min(begin + 90000, performance.now() + 75000);
   const inScope = (p: string) => !scope || p.startsWith(scope + "/");
   const unsupported = tree.tree.filter(
     (e) =>
@@ -305,26 +349,29 @@ export async function retrieve(input: Input, update: Progress) {
   const all = tree.tree.filter(
     (e) =>
       e.type === "blob" &&
-      (e.path === "intentline.json" ||
+      (e.path === reference ||
+        e.path === "intentline.json" ||
         /\.(css|tsx?)$/.test(e.path) ||
         /(?:^|[/.])tokens?\.json$/i.test(e.path)),
   );
   const rank = (p: string) =>
-    p === "intentline.json"
-      ? 0
-      : p.endsWith(".json")
-        ? 1
-        : /^(?:docs?|docsite|examples?)\//.test(p)
-          ? 7
-          : /(?:^|\/)(?:index|tokens?|variables[^/]*|theme[^/]*|props\.(?:fonts|sizes|colors))\.css$/i.test(
-                p,
-              )
-            ? 2
-            : p.endsWith(".css")
-              ? 3
-              : p.endsWith(".tsx")
-                ? 4
-                : 5;
+    p === reference
+      ? -1
+      : p === "intentline.json"
+        ? 0
+        : p.endsWith(".json")
+          ? 1
+          : /^(?:docs?|docsite|examples?)\//.test(p)
+            ? 7
+            : /(?:^|\/)(?:_?(?:base|core)|index|styles?|design-system|tokens?|variables[^/]*|theme[^/]*|props\.(?:fonts|sizes|colors))\.css$/i.test(
+                  p,
+                )
+              ? 2
+              : p.endsWith(".css")
+                ? 3
+                : p.endsWith(".tsx")
+                  ? 4
+                  : 5;
   all.sort((a, b) => rank(a.path) - rank(b.path) || (a.path < b.path ? -1 : 1));
   const selected: typeof all = [],
     skipped: string[] = [];
@@ -340,7 +387,7 @@ export async function retrieve(input: Input, update: Progress) {
       /(^|\/)(node_modules|dist|build|coverage|vendor|\.[^/]+)\/|\.min\.css$|\.d\.ts$/.test(
         p,
       ) ||
-      (p !== "intentline.json" && !inScope(p)) ||
+      (p !== reference && p !== "intentline.json" && !inScope(p)) ||
       excluded.some((x) => p === x || p.startsWith(x + "/"))
     ) {
       ignored++;
@@ -357,6 +404,10 @@ export async function retrieve(input: Input, update: Progress) {
 
     selected.push(e);
   }
+  if (reference && !selected.some((e) => e.path === reference))
+    throw new ScanError(
+      "Reference unavailable. Check its path, exclusions and file size.",
+    );
   const sources: { fileName: string; source: string }[] = [];
   let config: string | undefined;
   const pending = new Map(selected.map((e) => [e.path, e]));
@@ -375,7 +426,7 @@ export async function retrieve(input: Input, update: Progress) {
     blobOnly = false;
   const canRecover = () =>
     !interrupted &&
-    blobReads < maxBlobReads &&
+    blobReads < fileLimit &&
     budget.remaining !== null &&
     budget.remaining > 3 &&
     deadline - performance.now() >= 1000;
@@ -383,7 +434,7 @@ export async function retrieve(input: Input, update: Progress) {
   // Small scopes can stay on the same origin that just returned the tree.
   // Leave capacity for another scan, even on a shared anonymous connection.
   let preferApi =
-    selected.length <= maxBlobReads &&
+    selected.length <= smallScope &&
     budget.limit !== null &&
     budget.remaining !== null &&
     budget.remaining >= selected.length + 3;
@@ -478,14 +529,18 @@ export async function retrieve(input: Input, update: Progress) {
       };
     }
   }
-  while (pending.size && started < 32 && !interrupted) {
+  while (pending.size && started < fileLimit && !interrupted) {
     if (performance.now() >= deadline) {
       interrupted = "Retrieval timed out.";
       break;
     }
     if (blobOnly && !canRecover()) {
       interrupted =
-        "Raw downloads unavailable. Limited GitHub recovery ended. Retry later.";
+        budget.remaining === null
+          ? "GitHub stopped reporting the API quota. Retry later."
+          : budget.remaining <= 3
+            ? "Shared API quota low. Three requests reserved for another scan. Retry after reset."
+            : "Retrieval deadline reached. Choose a smaller folder.";
       break;
     }
     const queue: typeof selected = [];
@@ -500,7 +555,8 @@ export async function retrieve(input: Input, update: Progress) {
       }
       bytes += e.size!;
       queue.push(e);
-      if (queue.length === concurrency || started + queue.length === 32) break;
+      if (queue.length === concurrency || started + queue.length === fileLimit)
+        break;
     }
     const batch = await Promise.all(
       queue.map(async (e) => {
@@ -509,7 +565,7 @@ export async function retrieve(input: Input, update: Progress) {
           "Reading file " +
             started +
             " of up to " +
-            Math.min(selected.length, 32),
+            Math.min(selected.length, fileLimit),
           requests,
         );
         return result(e);
@@ -524,9 +580,21 @@ export async function retrieve(input: Input, update: Progress) {
       }
       // A stalled raw host must not consume the whole deadline in repeated
       // waves. Continue serially on REST only after a verified recovery.
-      if (failed === 3 && batch.some((f) => f.source !== undefined))
+      if (
+        failed === batch.length &&
+        failed > 0 &&
+        batch.some((f) => f.source !== undefined)
+      )
         blobOnly = true;
     }
+    if (
+      reference &&
+      batch.some((f) => f.fileName === reference && f.source === undefined)
+    )
+      throw new ScanError(
+        "Reference could not be retrieved. " +
+          batch.find((f) => f.fileName === reference)?.message,
+      );
     for (const f of batch)
       if (f.source === undefined) skipped.push(f.fileName + " · " + f.message);
       else if (f.fileName === "intentline.json") config = f.source;
@@ -594,13 +662,18 @@ export async function retrieve(input: Input, update: Progress) {
   for (const edge of imports)
     if (!loaded.has(edge.to)) skipped.push(edge.to + " · import unavailable");
 
+  if (reference && !loaded.has(reference))
+    throw new ScanError("Reference missing from scan. Choose a smaller file.");
   update("Understanding design tokens", requests);
   return {
     repo,
     branch,
     commit,
     requests,
+    reference,
     transfer: {
+      selected: selected.length,
+      retrieved: loaded.size + Number(config !== undefined),
       rawRequests,
       rawFailures,
       events,
