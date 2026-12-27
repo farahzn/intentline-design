@@ -278,3 +278,161 @@ test("preserve successful files when a sibling times out", async (t) => {
   assert.equal(r.sources.length, 1);
   assert.match(r.transfer.retry, /connection|timed out/);
 });
+
+const remaining = (payload, n = 30) =>
+  Response.json(payload, { headers: { "x-ratelimit-remaining": String(n) } });
+const gitBlob = (text) => ({
+  encoding: "base64",
+  sha: id(text),
+  content: btoa(text),
+});
+const unavailable = () => new DOMException("timeout", "TimeoutError");
+test("recover a stalled single file from its tree blob and verify bytes", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining(tree),
+    unavailable(),
+    gitBlob(blob),
+  );
+  const report = await run();
+  assert.equal(report.sources[0].source, blob);
+  assert.equal(report.requests, 4);
+  assert.equal(report.transfer.blobReads, 1);
+  assert.equal(report.transfer.retry, "");
+  assert.equal(
+    calls[4][0],
+    "https://api.github.com/repos/acme/demo/git/blobs/" + file.sha,
+  );
+  assert.equal(calls[4][1].credentials, "omit");
+  assert.equal(calls[3][1].cache, "force-cache");
+});
+test("reject blob recovery whose bytes disagree with the claimed identity", async (t) => {
+  stub(t, meta, branch, remaining(tree), unavailable(), {
+    ...gitBlob(blob),
+    content: btoa("b{}"),
+  });
+  await assert.rejects(run(), /identity/);
+});
+test("never spend reserved REST quota or retry a denial", async (t) => {
+  for (const [n, error] of [
+    [3, unavailable()],
+    [30, 403],
+    [30, 429],
+    [30, 404],
+  ]) {
+    const calls = stub(t, meta, branch, remaining(tree, n), error);
+    await assert.rejects(run());
+    assert.equal(calls.length, 4);
+    t.mock.restoreAll();
+  }
+});
+test("keep siblings and stop retries on a rate-limited batch", async (t) => {
+  const files = ["a", "b", "c"].map((c) => ({
+    ...file,
+    path: c + ".css",
+    sha: id(c + "{}"),
+  }));
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining({ ...tree, tree: files }),
+    blob,
+    unavailable(),
+    429,
+  );
+  const report = await run();
+  assert.equal(report.sources.length, 1);
+  assert.equal(calls.length, 6);
+  assert.match(report.transfer.retry, /limit/);
+});
+test("after a host stall use bounded serial blob reads and mark unfinished work", async (t) => {
+  const values = [..."abcdefgh"].map((c) => c + "{}");
+  const files = values.map((s, i) => ({
+    ...file,
+    path: i + ".css",
+    sha: id(s),
+  }));
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    remaining({ ...tree, tree: files }),
+    unavailable(),
+    unavailable(),
+    unavailable(),
+    ...values.map((s) => remaining(gitBlob(s))),
+  );
+  const report = await run();
+  assert.equal(report.sources.length, 6);
+  assert.equal(report.requests, 9);
+  assert.equal(report.transfer.rawRequests, 3);
+  assert.equal(calls.length, 12);
+  assert.match(report.transfer.retry, /recovery ended/);
+  assert.equal(
+    report.skipped.filter((s) => s.includes("unfinished")).length,
+    2,
+  );
+});
+
+const smallTree = () =>
+  Response.json(tree, {
+    headers: {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "57",
+    },
+  });
+test("small public scan stays on verified API host with ordinary quota", async (t) => {
+  const calls = stub(t, meta, branch, smallTree(), remaining(gitBlob(blob)));
+  const r = await run();
+  assert.equal(r.sources[0].source, blob);
+  assert.equal(r.transfer.rawRequests, 0);
+  assert.ok(calls.every(([url]) => new URL(url).hostname === "api.github.com"));
+});
+test("interrupted blob body falls back to pinned raw and reports phase", async (t) => {
+  const bad = new Response(
+    new ReadableStream({
+      start(c) {
+        c.error(new Error("interrupted"));
+      },
+    }),
+  );
+  const calls = stub(t, meta, branch, smallTree(), bad, blob);
+  const r = await run();
+  assert.equal(r.sources[0].source, blob);
+  assert.match(r.transfer.events[0], /blob body/);
+  assert.equal(
+    calls[4][0],
+    "https://raw.githubusercontent.com/acme/demo/" + sha + "/a.css",
+  );
+});
+test("two failed transports identify both stages without a retry loop", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    smallTree(),
+    unavailable(),
+    unavailable(),
+  );
+  await assert.rejects(run(), /raw headers.*blob headers.*blob reads 1/);
+  assert.equal(calls.length, 5);
+});
+test("rate denial on primary blob stops the scan, next fresh scan can recover", async (t) => {
+  const calls = stub(
+    t,
+    meta,
+    branch,
+    smallTree(),
+    429,
+    meta,
+    branch,
+    smallTree(),
+    gitBlob(blob),
+  );
+  await assert.rejects(run(), /anonymous request limit/);
+  assert.equal(calls.length, 4);
+  assert.equal((await run()).sources[0].source, blob);
+});

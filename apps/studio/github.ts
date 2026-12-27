@@ -82,6 +82,9 @@ export function permalink(
 }
 export class ScanError extends Error {}
 class RateLimit extends ScanError {}
+class TransportError extends ScanError {}
+const maxBlobReads = 6;
+
 type Budget = {
   remaining: number | null;
   reset: number | null;
@@ -94,6 +97,24 @@ async function read(
   deadline: number,
 ) {
   const raw = !budget;
+  const started = performance.now();
+  const route = raw
+    ? "raw"
+    : path.includes("/git/blobs/")
+      ? "blob"
+      : path.includes("/git/trees/")
+        ? "tree"
+        : path.includes("/branches/")
+          ? "branch"
+          : "metadata";
+  const detail = (phase: string) =>
+    " [" +
+    route +
+    " " +
+    phase +
+    ", " +
+    Math.round(performance.now() - started) +
+    " ms]";
   const signal = AbortSignal.timeout(
     Math.max(
       1,
@@ -119,11 +140,15 @@ async function read(
       signal.aborted ||
       (error instanceof DOMException && error.name === "TimeoutError")
     )
-      throw new ScanError("GitHub retrieval timed out. Retry the scan.");
-    throw new ScanError(
-      "GitHub could not be reached. Check the connection and retry.",
+      throw new TransportError(
+        "GitHub retrieval timed out. Retry the scan." + detail("headers"),
+      );
+    throw new TransportError(
+      "GitHub could not be reached. Check the connection and retry." +
+        detail("headers"),
     );
   }
+  if (budget) budget.remaining = null;
   if (budget)
     for (const k of ["remaining", "limit", "reset"] as const) {
       const value = response.headers.get("x-ratelimit-" + k);
@@ -152,6 +177,10 @@ async function read(
     throw new ScanError(
       "Repository or branch unavailable. Check public access and use a repository or branch link, without a folder path. Use the local CLI for private repositories.",
     );
+  if ([502, 503, 504].includes(response.status))
+    throw new TransportError(
+      "GitHub request failed (" + response.status + "). Retry later.",
+    );
   if (!response.ok || !response.body)
     throw new ScanError(
       "GitHub request failed (" + response.status + "). Retry later.",
@@ -162,10 +191,10 @@ async function read(
     bytes = 0;
   for (;;) {
     const { done, value } = await reader.read().catch(() => {
-      throw new ScanError(
-        signal.aborted
+      throw new TransportError(
+        (signal.aborted
           ? "GitHub retrieval timed out. Retry the scan."
-          : "GitHub connection interrupted. Retry the scan.",
+          : "GitHub connection interrupted. Retry the scan.") + detail("body"),
       );
     });
     if (done) break;
@@ -335,10 +364,128 @@ export async function retrieve(input: Input, update: Progress) {
   const imports: { from: string; to: string; conditional: boolean }[] = [];
   let started = 0;
   let importLimit = false;
-  const fetched = new Map<string, Promise<unknown>>();
+  // Wait for the whole raw batch before spending REST quota. A sibling may
+  // have returned an explicit denial, in which case recovery must stop.
+  type File = (typeof selected)[number];
+  const fetched = new Map<string, Promise<string>>();
+  const attempted = new Set<string>();
+  let concurrency = 3,
+    blobReads = 0,
+    rawFailures = 0,
+    blobOnly = false;
+  const canRecover = () =>
+    !interrupted &&
+    blobReads < maxBlobReads &&
+    budget.remaining !== null &&
+    budget.remaining > 3 &&
+    deadline - performance.now() >= 1000;
+
+  // Small scopes can stay on the same origin that just returned the tree.
+  // Leave capacity for another scan, even on a shared anonymous connection.
+  let preferApi =
+    selected.length <= maxBlobReads &&
+    budget.limit !== null &&
+    budget.remaining !== null &&
+    budget.remaining >= selected.length + 3;
+  if (preferApi) concurrency = 1;
+  const events: string[] = [];
+  function record(reason: string) {
+    if (events.length < 6) events.push(reason);
+  }
+  async function load(e: File, viaBlob: boolean) {
+    let source: string;
+    if (viaBlob) {
+      blobReads++;
+      update(
+        preferApi ? "Reading GitHub file" : "Recovering files through GitHub",
+        ++requests,
+      );
+      const data = z
+        .object({ sha, encoding: z.literal("base64"), content: z.string() })
+        .parse(
+          await read(
+            repo + "/git/blobs/" + e.sha,
+            524288,
+            budget,
+            Math.min(deadline, performance.now() + 8000),
+          ),
+        );
+      if (data.sha !== e.sha)
+        throw new ScanError("Unexpected GitHub blob identity. Retry.");
+      const bytes = Uint8Array.from(atob(data.content), (c) => c.charCodeAt(0));
+      if (bytes.length !== e.size || bytes.includes(0))
+        throw new ScanError("Invalid text or unexpected file size");
+      source = new TextDecoder("utf-8", {
+        fatal: true,
+        ignoreBOM: true,
+      }).decode(bytes);
+    } else {
+      rawRequests++;
+      const path =
+        repo +
+        "/" +
+        commit +
+        "/" +
+        e.path.split("/").map(encodeURIComponent).join("/");
+      source = (await read(path, e.size!, null, deadline)) as string;
+    }
+    // Verify Git blob identity against the pinned tree, including any UTF-8 BOM.
+    const payload = new TextEncoder().encode("blob " + e.size + "\0" + source);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", payload));
+    if (
+      Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("") !==
+      e.sha
+    )
+      throw new ScanError("Unexpected GitHub blob identity. Retry.");
+    return source.replace(/^\uFEFF/, "");
+  }
+  async function result(e: File, recover = false) {
+    const key = e.sha + ":" + e.size;
+    let request = fetched.get(key);
+    if (!request || (recover && !attempted.has(key) && canRecover())) {
+      if (recover || blobOnly) attempted.add(key);
+      if (preferApi && !canRecover()) preferApi = false;
+      if (preferApi) {
+        attempted.add(key);
+        request = load(e, true).catch((error: unknown) => {
+          if (
+            !(error instanceof TransportError) ||
+            performance.now() >= deadline
+          )
+            throw error;
+          preferApi = false;
+          record(error.message);
+          return load(e, false);
+        });
+      } else request = load(e, recover || blobOnly);
+      fetched.set(key, request);
+    }
+    try {
+      return { fileName: e.path, source: await request };
+    } catch (error) {
+      const message =
+        error instanceof ScanError
+          ? error.message
+          : "Unreadable file or invalid response.";
+      record(message);
+      if (error instanceof RateLimit || message.includes("denied"))
+        interrupted = message;
+      return {
+        fileName: e.path,
+        source: undefined,
+        message,
+        transient: error instanceof TransportError,
+      };
+    }
+  }
   while (pending.size && started < 32 && !interrupted) {
     if (performance.now() >= deadline) {
       interrupted = "Retrieval timed out.";
+      break;
+    }
+    if (blobOnly && !canRecover()) {
+      interrupted =
+        "Raw downloads unavailable. Limited GitHub recovery ended. Retry later.";
       break;
     }
     const queue: typeof selected = [];
@@ -353,7 +500,7 @@ export async function retrieve(input: Input, update: Progress) {
       }
       bytes += e.size!;
       queue.push(e);
-      if (queue.length === 3 || started + queue.length === 32) break;
+      if (queue.length === concurrency || started + queue.length === 32) break;
     }
     const batch = await Promise.all(
       queue.map(async (e) => {
@@ -365,51 +512,23 @@ export async function retrieve(input: Input, update: Progress) {
             Math.min(selected.length, 32),
           requests,
         );
-        const key = e.sha + ":" + e.size;
-        let request = fetched.get(key);
-        if (!request) {
-          rawRequests++;
-          const path =
-            repo +
-            "/" +
-            commit +
-            "/" +
-            e.path.split("/").map(encodeURIComponent).join("/");
-          request = read(path, e.size!, null, deadline);
-          fetched.set(key, request);
-        }
-        try {
-          const source = (await request) as string;
-          // Verify Git blob identity against the pinned tree, including any UTF-8 BOM.
-          const payload = new TextEncoder().encode(
-            "blob " + e.size + "\0" + source,
-          );
-          const digest = new Uint8Array(
-            await crypto.subtle.digest("SHA-1", payload),
-          );
-          if (
-            Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(
-              "",
-            ) !== e.sha
-          )
-            throw new ScanError("Unexpected GitHub blob identity. Retry.");
-          return { fileName: e.path, source: source.replace(/^\uFEFF/, "") };
-        } catch (error) {
-          const message =
-            error instanceof ScanError
-              ? error.message
-              : error instanceof DOMException && error.name === "TimeoutError"
-                ? "File retrieval timed out."
-                : "Unreadable file or interrupted connection.";
-          if (error instanceof RateLimit || message.includes("denied"))
-            interrupted = message;
-          skipped.push(e.path + " · " + message);
-          return { fileName: e.path, source: undefined };
-        }
+        return result(e);
       }),
     );
+    if (!blobOnly) {
+      const failed = batch.filter((f) => f.transient).length;
+      rawFailures += failed;
+      concurrency = failed || preferApi ? 1 : Math.min(3, concurrency + 1);
+      for (const [i, f] of batch.entries()) {
+        if (f.transient) batch[i] = await result(queue[i]!, true);
+      }
+      // A stalled raw host must not consume the whole deadline in repeated
+      // waves. Continue serially on REST only after a verified recovery.
+      if (failed === 3 && batch.some((f) => f.source !== undefined))
+        blobOnly = true;
+    }
     for (const f of batch)
-      if (f.source === undefined) continue;
+      if (f.source === undefined) skipped.push(f.fileName + " · " + f.message);
       else if (f.fileName === "intentline.json") config = f.source;
       else {
         sources.push({ fileName: f.fileName, source: f.source });
@@ -453,8 +572,21 @@ export async function retrieve(input: Input, update: Progress) {
       }
   }
   if (interrupted) skipped.unshift(interrupted);
-  if (started && !sources.length && skipped.length && !config)
-    throw new ScanError(interrupted || skipped.at(-1)!);
+  if (started && !sources.length && skipped.length && !config) {
+    const reason = interrupted || skipped.at(-1)!;
+    const previous = events.find((x) => !reason.includes(x));
+    throw new ScanError(
+      reason +
+        (previous ? " Also observed: " + previous : "") +
+        " (raw reads " +
+        rawRequests +
+        ", blob reads " +
+        blobReads +
+        ", API remaining " +
+        (budget.remaining ?? "unknown") +
+        ")",
+    );
+  }
   for (const name of pending.keys())
     skipped.push(name + (interrupted ? " · unfinished" : " · request limit"));
   if (importLimit) skipped.push("Import graph limit reached.");
@@ -470,6 +602,9 @@ export async function retrieve(input: Input, update: Progress) {
     requests,
     transfer: {
       rawRequests,
+      rawFailures,
+      events,
+      blobReads,
       budget,
       importMs: Math.round(importMs),
       retrievalMs: Math.round(performance.now() - begin),

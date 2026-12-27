@@ -333,7 +333,8 @@ export function Overview({
           ) : (
             <>
               {r.requests} API requests · {r.metrics.transfer?.rawRequests ?? 0}{" "}
-              file reads · {(r.elapsed / 1000).toFixed(1)} s
+              raw reads · {r.metrics.transfer?.blobReads ?? 0} blob reads ·{" "}
+              {(r.elapsed / 1000).toFixed(1)} s
             </>
           )}
         </span>
@@ -349,6 +350,14 @@ export function Overview({
         conditional rules · {r.imports.length} imports · {r.system.json.length}{" "}
         JSON tokens
       </p>
+      {!!r.metrics.transfer?.events?.length && (
+        <details>
+          <summary>Retrieval diagnostics</summary>
+          {r.metrics.transfer.events.map((event, i) => (
+            <p key={i}>{event}</p>
+          ))}
+        </details>
+      )}
       {r.metrics.transfer?.budget.remaining != null && (
         <p>
           GitHub reports {r.metrics.transfer.budget.remaining} API requests

@@ -151,3 +151,51 @@ export function patch(
     "",
   ].join("\n");
 }
+
+// A narrow review signal, not a cascade evaluator. Require two other selectors
+// in the defining file and one unconditional root followed by a dark override.
+export function themeCandidates(sources: Source[]) {
+  const tokens = new Map<string,{file:string,base:string,dark?:string}>();
+  const blocked = new Set<string>();
+  const peers = new Map<string,Set<string>>();
+  const key = (...parts:string[])=>JSON.stringify(parts);
+  for(const {fileName,source} of sources){
+    if (!fileName.endsWith(".css") || !source.includes("--")) continue;
+    try {
+      const root=parse(source);
+      root.walkDecls(d=>{
+        const rule=d.parent;
+        if(!d.prop.startsWith("--")){
+          const id=/^var\((--[\w-]+)\)$/.exec(d.value)?.[1];
+          if (!id || d.important || rule?.type!=="rule" || rule.parent!==root) return;
+          const k=key(fileName,d.prop,id);
+          const set=peers.get(k)??new Set<string>();
+          set.add(rule.selector);
+          peers.set(k,set);
+          return;
+        }
+        const token=d.prop;
+        if(!/^#[\da-f]{6}$/i.test(d.value)||d.important||rule?.type!=="rule"||rule.selector!==":root"){
+          blocked.add(token);return;
+        }
+        const parent=rule.parent, prior=tokens.get(token);
+        if(parent===root&&!prior) tokens.set(token,{base:d.value.toLowerCase(),file:fileName});
+        else if(prior?.file===fileName && !prior.dark && parent?.type==="atrule" && parent.parent===root &&
+          parent.name==="media" && /^\(prefers-color-scheme:\s*dark\)$/.test(parent.params)) prior.dark=d.value.toLowerCase();
+        else blocked.add(token);
+      });
+    } catch {return ()=>undefined;}
+  }
+  const unique=new Map<string,string|null>();
+  for(const [name,v] of tokens){
+    const k=key(v.file,v.base);
+    unique.set(k,unique.has(k)? null:name);
+  }
+  return (file:string,selector:string,prop:string,value:string)=>{
+    const token=unique.get(key(file,value.toLowerCase()));
+    if(!token || blocked.has(token) || !compatible(prop,value)) return;
+    const dark=tokens.get(token)?.dark, others=peers.get(key(file,prop,token));
+    if(!dark||dark===value.toLowerCase()||!others||others.has(selector)||others.size<2)return;
+    return {token,dark,peers:others.size};
+  };
+}

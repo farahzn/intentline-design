@@ -43,3 +43,26 @@ test("Studio field boundaries and focus colors maintain 3:1 contrast", () => {
   check(["control", "focus"], surfaces, 3);
   check(["contrast"], ["accent", "hover"], 3);
 });
+
+import { themeCandidates } from "../apps/studio/evidence.ts";
+test("review only unambiguous changing colors corroborated by two selectors", () => {
+  const css =
+    ":root{--ink:#123456}@media (prefers-color-scheme: dark){:root{--ink:#abcdef}}a{color:var(--ink)}b{color:var(--ink)}";
+  const check = (source) =>
+    themeCandidates([{ fileName: "a.css", source }])(
+      "a.css",
+      "c",
+      "color",
+      "#123456",
+    );
+  assert.deepEqual(check(css), { token: "--ink", dark: "#abcdef", peers: 2 });
+  for (const other of [
+    css.replace("b{", "a{"),
+    css.replace("dark", "light"),
+    css.replace("abcdef", "123456"),
+    css + "c{--ink:#333333}",
+    css + ":root{--other:#123456}",
+    css + "c{color:var(--ink)}",
+  ])
+    assert.equal(check(other), undefined);
+});
