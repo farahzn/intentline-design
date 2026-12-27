@@ -5,6 +5,8 @@
   --canvas: #ffffff;
   --surface: #ffffff;
   --ink: #152f26;
+  --secondary: #344c41;
+  --placeholder: #707174;
   --muted: #516459;
   --line: #dfe4e1;
   --control: #687a6d;
@@ -46,7 +48,8 @@ pre,
   font-weight: 400;
 }
 ::placeholder {
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--placeholder);
   opacity: 1;
 }
 .wrap {
@@ -134,9 +137,45 @@ button,
 summary {
   cursor: pointer;
   min-height: var(--control-height);
-  transition:
-    background-color 0.15s,
-    color 0.15s;
+}
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::before {
+  content: "";
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.7em 0.14em 0.22em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+details[open] > summary::before {
+  transform: rotate(45deg);
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+a:hover {
+  color: var(--hover);
+  text-decoration-thickness: 2px;
+}
+button:active:not(:disabled),
+summary:active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--subtle);
+}
+[aria-busy="true"] {
+  cursor: progress;
 }
 button {
   color: var(--accent);
@@ -214,14 +253,46 @@ label {
   border-radius: var(--radius);
   padding: 6px 10px;
   min-height: var(--control-height);
-  color: var(--muted);
+  color: var(--secondary);
+  font-weight: 600;
+  font-size: 13px;
 }
 input {
   width: 100%;
   min-width: 0;
 }
-label:focus-within {
+input:not([type="checkbox"], [type="file"]) {
+  color: var(--ink);
+  caret-color: var(--focus);
+  cursor: text;
+  font-size: 14px;
+  font-weight: 450;
+  padding: 1px 3px;
+}
+label:has(input:enabled):hover,
+select:enabled:hover {
   border-color: var(--accent);
+}
+label:has(input:focus) {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--selected);
+  outline: 1px solid var(--focus);
+}
+label:has(input:user-invalid, input[aria-invalid="true"]) {
+  border-color: var(--warning);
+  outline-color: var(--warning);
+}
+label:has(input:disabled) {
+  background: var(--subtle);
+}
+label input:disabled:not([type="checkbox"], [type="file"]) {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+@media (forced-colors: none) {
+  label input:not([type="checkbox"], [type="file"]):focus-visible {
+    outline: none;
+  }
 }
 nav {
   justify-content: space-between;
@@ -659,9 +730,6 @@ details {
 .review .pattern summary {
   min-height: 44px;
 }
-.review .pattern summary::marker {
-  color: var(--accent);
-}
 .review .candidate {
   border-radius: var(--radius);
   margin-bottom: 6px;
@@ -786,10 +854,12 @@ h1:focus {
     padding: 14px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  button,
-  summary {
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  button, summary, a, label, select {
+    transition: background-color 150ms, color 150ms, border-color 150ms, box-shadow 150ms;
+  }
+  summary::before {
+    transition: transform 150ms;
   }
 }
 @media (forced-colors: active) {
@@ -808,8 +878,8 @@ h1:focus {
   max-width: calc(100% - 25px);
 }
 .review > label span {
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--secondary);
   margin-right: 12px;
 }
 .review .priority[data-tier="First"] {
@@ -912,10 +982,22 @@ h1:focus {
   text-align: left;
 }
 .landing .urlbar label {
-  background: white;
+  background: var(--surface);
 }
-.landing .urlbar label:focus-within {
-  box-shadow: 0 0 0 3px var(--selected);
+.landing label small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.landing details p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.landing form strong,
+.landing > p,
+.finding > p,
+.compare small {
+  color: var(--secondary);
 }
 .landing .privacy {
   justify-content: center;
@@ -1104,9 +1186,6 @@ h1:focus {
     font-size: 18px;
   }
 }
-.landing input:focus-visible {
-  outline-offset: 3px;
-}
 .landing [role="alert"] {
   background: var(--caution);
   color: var(--warning);
@@ -1117,9 +1196,6 @@ h1:focus {
 .landing button:disabled {
   color: var(--muted);
   cursor: wait;
-}
-.review .export {
-  transition: none;
 }
 
 .scanning,
@@ -1237,7 +1313,7 @@ h1:focus {
   letter-spacing: -0.6px;
 }
 .finding > code,
-.compare small {
+.place > code {
   color: var(--muted);
 }
 .finding details {
@@ -1345,7 +1421,8 @@ h1:focus {
 .finding > .eyebrow {
   font-size: 11px;
 }
-.finding > code {
+.finding > code,
+.place > code {
   font-size: 12px;
 }
 .finding > p {
@@ -1362,6 +1439,17 @@ h1:focus {
 }
 .finding .correction ol {
   padding-left: 18px;
+}
+.finding .correction button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--contrast);
+}
+.finding .correction button:focus-visible {
+  outline-offset: 2px;
+}
+.correction [role="status"] {
+  color: var(--accent);
+  font-weight: 600;
 }
 .finding .correction button {
   background: var(--accent);
@@ -1382,7 +1470,7 @@ h1:focus {
   .landing .examplesMenu {
     max-width: 100%;
   }
-  .landing .urlbar input {
+  input:not([type="checkbox"], [type="file"]) {
     font-size: 16px;
   }
   .landing .examples {

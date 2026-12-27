@@ -18,7 +18,7 @@ import { reviewPatterns } from "@intentline/engine/review";
 import type { Location } from "@intentline/engine";
 import type { Result } from "./analysis.worker";
 import savedReport from "./showcase.json?raw";
-import { permalink, target, type Input } from "./github";
+import { permalink, ScanError, target, type Input } from "./github";
 
 export const Live = createContext<Result | null>(null);
 
@@ -35,7 +35,8 @@ export function Entry({
     [branch, setBranch] = useState(initial?.branch ?? ""),
     [exclusions, exclude] = useState(initial?.exclusions ?? "");
   const [stage, progress] = useState(""),
-    [error, fail] = useState("");
+    [error, fail] = useState(""),
+    [invalidUrl, markInvalidUrl] = useState(false);
   const pending = useRef<Worker | null>(null);
   function stop() {
     pending.current?.terminate();
@@ -118,6 +119,7 @@ export function Entry({
         launched,
       });
     } catch (e) {
+      markInvalidUrl(e instanceof ScanError);
       stop();
       fail(e instanceof Error ? e.message : "Unable to start analysis.");
     }
@@ -165,10 +167,12 @@ export function Entry({
             <GitBranch size={18} />
             <input
               aria-label="Public GitHub repository"
-              placeholder="https://github.com/owner/project"
+              aria-invalid={invalidUrl || undefined}
+              placeholder="github.com/owner/repo"
               value={url}
               onChange={(e) => {
                 setName("");
+                markInvalidUrl(false);
                 setUrl(e.target.value);
               }}
 
@@ -192,7 +196,9 @@ export function Entry({
             exclusions
           </summary>
           <label>
-            Design-system reference (optional)
+            <span>
+              Design-system reference <small>(optional)</small>
+            </span>
             <input
               maxLength={1024}
               value={reference}
@@ -226,7 +232,7 @@ export function Entry({
           <label>
             Exclude paths
             <input
-              placeholder="docs, examples, src/old.css"
+              placeholder="docs, src/old.css"
               maxLength={512}
               value={exclusions}
 
@@ -234,8 +240,8 @@ export function Entry({
             />
           </label>
           <p>
-            Enter a branch name and optional comma-separated file or folder
-            paths from the repository root.
+            Separate exclusions with commas. Use file or folder paths relative
+            to the repository root.
           </p>
         </details>
 
@@ -296,6 +302,7 @@ export function Entry({
               onClick={(e) => {
                 e.currentTarget.closest("details")?.removeAttribute("open");
                 setName("");
+                markInvalidUrl(false);
                 setUrl("https://github.com/" + repo);
                 setScope("");
                 setBranch("");
@@ -664,7 +671,7 @@ export function Fix({
             await navigator.clipboard.writeText(text);
             set("Copied");
           } catch {
-            set("Select and copy the second declaration manually.");
+            set("Select and copy the replacement manually.");
           }
         }}
       >
